@@ -86,11 +86,12 @@ This starts:
 ### 3. Run the Seed Script
 Open Terminal 2 in the repository root (while emulators are running):
 ```bash
-npm run seed
+# Seed or reset & re-seed with 8 varied smart locks across 6 hardware models
+npm run seed:reset
 ```
 This creates:
 - User: `test@example.com` / `password`
-- 5 locks (`LK000123`, `LK000245` @ 14%, `LK000389`, `LK000412` @ 9%, `LK000501`) with initial activity history.
+- 8 locks across 6 models (`Aegis Ultra UWB`, `Halo Vision AI`, `Sentinel Pro Bio`, `Helios Solar Gate`, `Titan Vault Industrial`, `LockCore Mini`) — including 3 locks under 20% battery (`14%`, `8%`, `17%`).
 
 ### 4. Run the Web App
 Open Terminal 3 in the repository root:
