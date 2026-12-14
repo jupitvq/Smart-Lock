@@ -5,6 +5,8 @@ import {
   AlertTriangle,
   BatteryWarning,
   Bell,
+  Check,
+  CheckCheck,
   CheckCircle2,
   ChevronRight,
   Download,
@@ -15,7 +17,7 @@ import {
   WifiOff,
   Zap,
 } from 'lucide-react';
-import { Center, Flex, Grid, HStack, Stack } from 'styled-system/jsx';
+import { Box, Center, Flex, Grid, HStack, Stack } from 'styled-system/jsx';
 import {
   Alert,
   Badge,
@@ -32,6 +34,8 @@ import {
 import {
   buildPadlockAlerts,
   loadAlertPreferences,
+  loadReadAlertIds,
+  saveReadAlertIds,
   type AlertCategory,
   type AlertPreferences,
   type PadlockAlert,
@@ -40,7 +44,7 @@ import { formatRelativeTime } from '@/lib/validation';
 import { subscribeToLocks, updateLockConfig } from '@/services/lockService';
 import type { SmartLock } from '@/types/lock';
 
-type AlertFilter = 'all' | AlertCategory;
+type AlertFilter = 'all' | 'unread' | AlertCategory;
 
 export function AlertsPage() {
   const [locks, setLocks] = useState<SmartLock[]>([]);
@@ -52,15 +56,22 @@ export function AlertsPage() {
   const [prefs, setPrefs] = useState<AlertPreferences>(() =>
     loadAlertPreferences(),
   );
+  const [readIds, setReadIds] = useState<Set<string>>(() =>
+    loadReadAlertIds(),
+  );
 
   useEffect(() => {
     const onPrefsChange = () => setPrefs(loadAlertPreferences());
+    const onReadChange = () => setReadIds(loadReadAlertIds());
     window.addEventListener('smart-lock:alert-prefs-changed', onPrefsChange);
-    return () =>
+    window.addEventListener('smart-lock:alert-read-changed', onReadChange);
+    return () => {
       window.removeEventListener(
         'smart-lock:alert-prefs-changed',
         onPrefsChange,
       );
+      window.removeEventListener('smart-lock:alert-read-changed', onReadChange);
+    };
   }, []);
 
   useEffect(() => {
@@ -85,19 +96,53 @@ export function AlertsPage() {
 
   const visibleAlerts = useMemo(() => {
     if (filter === 'all') return allAlerts;
+    if (filter === 'unread') return allAlerts.filter((a) => !readIds.has(a.id));
     return allAlerts.filter((a) => a.category === filter);
-  }, [allAlerts, filter]);
+  }, [allAlerts, filter, readIds]);
 
   const counts = useMemo(
     () => ({
+      unread: allAlerts.filter((a) => !readIds.has(a.id)).length,
       critical: allAlerts.filter((a) => a.severity === 'critical').length,
       security: allAlerts.filter((a) => a.category === 'security').length,
       offline: allAlerts.filter((a) => a.category === 'offline').length,
       battery: allAlerts.filter((a) => a.category === 'battery').length,
       system: allAlerts.filter((a) => a.category === 'system').length,
     }),
-    [allAlerts],
+    [allAlerts, readIds],
   );
+
+  const toggleReadState = (alertId: string) => {
+    const next = new Set(readIds);
+    if (next.has(alertId)) {
+      next.delete(alertId);
+    } else {
+      next.add(alertId);
+    }
+    setReadIds(next);
+    saveReadAlertIds(next);
+  };
+
+  const markRead = (alertId: string) => {
+    if (readIds.has(alertId)) return;
+    const next = new Set(readIds);
+    next.add(alertId);
+    setReadIds(next);
+    saveReadAlertIds(next);
+  };
+
+  const handleMarkAllRead = () => {
+    const next = new Set(readIds);
+    for (const a of allAlerts) next.add(a.id);
+    setReadIds(next);
+    saveReadAlertIds(next);
+    toaster.create({
+      type: 'info',
+      title: 'All notifications marked as read',
+      description: 'Unread counter cleared.',
+      closable: true,
+    });
+  };
 
   const handleAlertAction = async (alert: PadlockAlert) => {
     if (busyId) return;
@@ -223,15 +268,15 @@ export function AlertsPage() {
         <Stack gap="1">
           <HStack gap="2.5">
             <Heading as="h1" textStyle="2xl">
-              Alerts &amp; Notifications
+              Notifications &amp; Alerts
             </Heading>
-            {allAlerts.length > 0 && (
+            {counts.unread > 0 && (
               <Badge
                 size="md"
                 variant="subtle"
                 colorPalette={counts.critical > 0 ? 'red' : 'indigo'}
               >
-                {allAlerts.length} active
+                {counts.unread} unread
               </Badge>
             )}
           </HStack>
@@ -242,6 +287,19 @@ export function AlertsPage() {
         </Stack>
 
         <HStack gap="2" flexWrap="wrap">
+          {counts.unread > 0 && (
+            <Button
+              size="xs"
+              variant="subtle"
+              colorPalette="indigo"
+              onClick={handleMarkAllRead}
+            >
+              <Icon size="xs">
+                <CheckCheck />
+              </Icon>
+              Mark All Read
+            </Button>
+          )}
           <Button
             size="xs"
             variant="outline"
@@ -349,6 +407,7 @@ export function AlertsPage() {
           onValueChange={(details) => {
             if (
               details.value === 'all' ||
+              details.value === 'unread' ||
               details.value === 'security' ||
               details.value === 'offline' ||
               details.value === 'battery' ||
@@ -363,6 +422,7 @@ export function AlertsPage() {
           <SegmentGroup.Items
             items={[
               { value: 'all', label: `All (${allAlerts.length})` },
+              { value: 'unread', label: `Unread (${counts.unread})` },
               { value: 'security', label: `Security (${counts.security})` },
               { value: 'offline', label: `Offline (${counts.offline})` },
               { value: 'battery', label: `Battery (${counts.battery})` },
@@ -438,14 +498,21 @@ export function AlertsPage() {
           {visibleAlerts.map((alert) => {
             const palette = severityPalette(alert.severity);
             const isBusy = busyId === alert.id;
+            const isRead = readIds.has(alert.id);
 
             return (
               <Card.Root
                 key={alert.id}
                 variant="outline"
+                bg={isRead ? 'gray.surface.bg' : 'indigo.subtle.bg'}
                 borderColor={
-                  alert.severity === 'critical' ? 'red.6' : 'border'
+                  !isRead && alert.severity === 'critical'
+                    ? 'red.6'
+                    : !isRead
+                      ? 'indigo.surface.border'
+                      : 'border'
                 }
+                opacity={isRead ? '0.82' : '1'}
               >
                 <Card.Body p="4">
                   <Flex
@@ -470,7 +537,23 @@ export function AlertsPage() {
 
                       <Stack gap="1" minW="0" flex="1">
                         <HStack gap="2" flexWrap="wrap">
-                          <Text fontSize="sm" fontWeight="semibold">
+                          {!isRead && (
+                            <Box
+                              h="2"
+                              w="2"
+                              borderRadius="full"
+                              bg={
+                                alert.severity === 'critical'
+                                  ? 'red.9'
+                                  : 'indigo.9'
+                              }
+                              flexShrink="0"
+                            />
+                          )}
+                          <Text
+                            fontSize="sm"
+                            fontWeight={isRead ? 'medium' : 'semibold'}
+                          >
                             {alert.title}
                           </Text>
                           <Badge
@@ -504,7 +587,24 @@ export function AlertsPage() {
                       </Stack>
                     </HStack>
 
-                    <HStack gap="2" flexShrink="0" justify="flex-end">
+                    <HStack
+                      gap="2"
+                      flexShrink="0"
+                      justify="flex-end"
+                      flexWrap="wrap"
+                    >
+                      <Button
+                        size="xs"
+                        variant="plain"
+                        colorPalette="gray"
+                        onClick={() => toggleReadState(alert.id)}
+                      >
+                        <Icon size="xs">
+                          <Check />
+                        </Icon>
+                        {isRead ? 'Mark Unread' : 'Mark Read'}
+                      </Button>
+
                       {alert.actionType !== 'inspect' && (
                         <Button
                           size="xs"
@@ -516,7 +616,10 @@ export function AlertsPage() {
                           }
                           loading={isBusy}
                           disabled={Boolean(busyId)}
-                          onClick={() => handleAlertAction(alert)}
+                          onClick={() => {
+                            markRead(alert.id);
+                            handleAlertAction(alert);
+                          }}
                         >
                           <Icon size="xs">
                             {alert.actionType === 'reconnect' ? (
@@ -534,6 +637,7 @@ export function AlertsPage() {
                         variant="outline"
                         colorPalette="gray"
                         asChild
+                        onClick={() => markRead(alert.id)}
                       >
                         <RouterLink to={`/locks/${alert.lockId}`}>
                           {alert.actionType === 'inspect'

@@ -607,8 +607,7 @@ export function LockListPage() {
                           color="indigo.11"
                           truncate
                         >
-                          Firmware {spec.latestFirmware} available (current{' '}
-                          {lock.firmware})
+                          Firmware {spec.latestFirmware} available
                         </Text>
                       </HStack>
                       <Link

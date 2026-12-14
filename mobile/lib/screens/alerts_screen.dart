@@ -17,6 +17,7 @@ class AlertsScreen extends StatefulWidget {
     required this.lockService,
     required this.snapshot,
     required this.alertPrefs,
+    required this.readNotifications,
     required this.onRetry,
   });
 
@@ -24,6 +25,7 @@ class AlertsScreen extends StatefulWidget {
   final LockService lockService;
   final AsyncSnapshot<LockSnapshotData> snapshot;
   final AlertPreferencesController alertPrefs;
+  final ReadNotificationsController readNotifications;
   final VoidCallback onRetry;
 
   @override
@@ -31,7 +33,8 @@ class AlertsScreen extends StatefulWidget {
 }
 
 class _AlertsScreenState extends State<AlertsScreen> {
-  AlertCategory? _selectedCategory;
+  // 'all' | 'unread' | 'security' | 'offline' | 'battery' | 'system'
+  String _selectedFilter = 'all';
   String? _busyAlertId;
   bool _simulating = false;
 
@@ -44,6 +47,8 @@ class _AlertsScreenState extends State<AlertsScreen> {
   }
 
   Future<void> _handleAction(PadlockAlert alert) async {
+    widget.readNotifications.markRead(alert.id);
+
     if (alert.actionType == AlertActionType.inspect) {
       Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -89,10 +94,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
     }
   }
 
-  Future<void> _simulateIncident(
-    List<SmartLock> locks,
-    String kind,
-  ) async {
+  Future<void> _simulateIncident(List<SmartLock> locks, String kind) async {
     if (_simulating || locks.isEmpty) return;
     setState(() => _simulating = true);
     try {
@@ -162,14 +164,14 @@ class _AlertsScreenState extends State<AlertsScreen> {
 
     if (snapshot.hasError) {
       return ErrorStateView(
-        title: 'Alerts unavailable',
+        title: 'Notifications unavailable',
         message: describeFirestoreError(snapshot.error!),
         isNetworkError: isLikelyNetworkError(snapshot.error!),
         onRetry: widget.onRetry,
       );
     }
     if (!snapshot.hasData) {
-      return const LoadingStateView(message: 'Checking fleet alerts...');
+      return const LoadingStateView(message: 'Loading notifications...');
     }
 
     final locks = snapshot.data!.locks;
@@ -177,325 +179,456 @@ class _AlertsScreenState extends State<AlertsScreen> {
     return ValueListenableBuilder<AlertPreferences>(
       valueListenable: widget.alertPrefs,
       builder: (context, prefs, _) {
-        final allAlerts = buildPadlockAlerts(locks, prefs: prefs);
-        final visible = _selectedCategory == null
-            ? allAlerts
-            : allAlerts
-                .where((a) => a.category == _selectedCategory)
-                .toList();
+        return ValueListenableBuilder<Set<String>>(
+          valueListenable: widget.readNotifications,
+          builder: (context, readIds, _) {
+            final allAlerts = buildPadlockAlerts(locks, prefs: prefs);
+            final unreadCount =
+                allAlerts.where((a) => !readIds.contains(a.id)).length;
+            final secCount = allAlerts
+                .where((a) => a.category == AlertCategory.security)
+                .length;
+            final offCount = allAlerts
+                .where((a) => a.category == AlertCategory.offline)
+                .length;
+            final batCount = allAlerts
+                .where((a) => a.category == AlertCategory.battery)
+                .length;
+            final sysCount = allAlerts
+                .where((a) => a.category == AlertCategory.system)
+                .length;
 
-        final secCount =
-            allAlerts.where((a) => a.category == AlertCategory.security).length;
-        final offCount =
-            allAlerts.where((a) => a.category == AlertCategory.offline).length;
-        final batCount =
-            allAlerts.where((a) => a.category == AlertCategory.battery).length;
-        final sysCount =
-            allAlerts.where((a) => a.category == AlertCategory.system).length;
+            final visible = switch (_selectedFilter) {
+              'unread' =>
+                allAlerts.where((a) => !readIds.contains(a.id)).toList(),
+              'security' => allAlerts
+                  .where((a) => a.category == AlertCategory.security)
+                  .toList(),
+              'offline' => allAlerts
+                  .where((a) => a.category == AlertCategory.offline)
+                  .toList(),
+              'battery' => allAlerts
+                  .where((a) => a.category == AlertCategory.battery)
+                  .toList(),
+              'system' => allAlerts
+                  .where((a) => a.category == AlertCategory.system)
+                  .toList(),
+              _ => allAlerts,
+            };
 
-        final chips = <({AlertCategory? cat, String label})>[
-          (cat: null, label: 'All (${allAlerts.length})'),
-          (cat: AlertCategory.security, label: 'Security ($secCount)'),
-          (cat: AlertCategory.offline, label: 'Offline ($offCount)'),
-          (cat: AlertCategory.battery, label: 'Battery ($batCount)'),
-          (cat: AlertCategory.system, label: 'System ($sysCount)'),
-        ];
+            final chips = <({String id, String label})>[
+              (id: 'all', label: 'All (${allAlerts.length})'),
+              (id: 'unread', label: 'Unread ($unreadCount)'),
+              (id: 'security', label: 'Security ($secCount)'),
+              (id: 'offline', label: 'Offline ($offCount)'),
+              (id: 'battery', label: 'Battery ($batCount)'),
+              (id: 'system', label: 'System ($sysCount)'),
+            ];
 
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-          children: [
-            // Quick simulate incident bar
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? SmartHomeColors.darkCard
-                    : SmartHomeColors.lightSurface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: borderColor),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Simulate live incident',
-                    style: textTheme.labelSmall?.copyWith(
-                      fontSize: 11.5,
-                      color: colorScheme.onSurfaceVariant,
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+              children: [
+                // Header row: unread summary + Mark all read
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      unreadCount > 0
+                          ? '$unreadCount unread ${unreadCount == 1 ? 'notification' : 'notifications'}'
+                          : 'All notifications read',
+                      style: textTheme.titleSmall?.copyWith(fontSize: 13.5),
                     ),
+                    if (unreadCount > 0)
+                      TextButton.icon(
+                        onPressed: () {
+                          widget.readNotifications
+                              .markAllRead(allAlerts.map((a) => a.id));
+                          _toast('Marked all notifications as read');
+                        },
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        icon: const Icon(Symbols.done_all_rounded, size: 17),
+                        label: const Text(
+                          'Mark all read',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+
+                // Quick simulate incident bar
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? SmartHomeColors.darkCard
+                        : SmartHomeColors.lightSurface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: borderColor),
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      OutlinedButton.icon(
-                        onPressed: (_simulating || locks.isEmpty)
-                            ? null
-                            : () => _simulateIncident(locks, 'wrong-pin'),
-                        style: OutlinedButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                      Text(
+                        'Simulate live incident',
+                        style: textTheme.labelSmall?.copyWith(
+                          fontSize: 11.5,
+                          color: colorScheme.onSurfaceVariant,
                         ),
-                        icon: const Icon(Symbols.pin_rounded, size: 15),
-                        label: const Text('Wrong PIN',
-                            style: TextStyle(fontSize: 12)),
                       ),
-                      OutlinedButton.icon(
-                        onPressed: (_simulating || locks.isEmpty)
-                            ? null
-                            : () => _simulateIncident(locks, 'tamper'),
-                        style: OutlinedButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                        ),
-                        icon: const Icon(Symbols.crisis_alert_rounded, size: 15),
-                        label: const Text('Tamper',
-                            style: TextStyle(fontSize: 12)),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: (_simulating || locks.isEmpty)
-                            ? null
-                            : () => _simulateIncident(locks, 'offline'),
-                        style: OutlinedButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                        ),
-                        icon: const Icon(Symbols.wifi_off_rounded, size: 15),
-                        label: const Text('Offline',
-                            style: TextStyle(fontSize: 12)),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: (_simulating || locks.isEmpty)
+                                ? null
+                                : () => _simulateIncident(locks, 'wrong-pin'),
+                            style: OutlinedButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                            ),
+                            icon: const Icon(Symbols.pin_rounded, size: 15),
+                            label: const Text('Wrong PIN',
+                                style: TextStyle(fontSize: 12)),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: (_simulating || locks.isEmpty)
+                                ? null
+                                : () => _simulateIncident(locks, 'tamper'),
+                            style: OutlinedButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                            ),
+                            icon: const Icon(Symbols.crisis_alert_rounded,
+                                size: 15),
+                            label: const Text('Tamper',
+                                style: TextStyle(fontSize: 12)),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: (_simulating || locks.isEmpty)
+                                ? null
+                                : () => _simulateIncident(locks, 'offline'),
+                            style: OutlinedButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                            ),
+                            icon:
+                                const Icon(Symbols.wifi_off_rounded, size: 15),
+                            label: const Text('Offline',
+                                style: TextStyle(fontSize: 12)),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Category filter pills
-            SizedBox(
-              height: 34,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: chips.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 6),
-                itemBuilder: (context, index) {
-                  final item = chips[index];
-                  final selected = _selectedCategory == item.cat;
-                  return InkWell(
-                    onTap: () => setState(() => _selectedCategory = item.cat),
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? accent
-                            : (isDark
-                                ? SmartHomeColors.darkCard
-                                : SmartHomeColors.lightSurface),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: selected ? Colors.transparent : borderColor,
-                        ),
-                      ),
-                      child: Center(
-                        child: Text(
-                          item.label,
-                          style: textTheme.labelSmall?.copyWith(
-                            fontSize: 12,
-                            fontWeight:
-                                selected ? FontWeight.w600 : FontWeight.w500,
-                            color: selected
-                                ? (isDark
-                                    ? const Color(0xFF0F1117)
-                                    : Colors.white)
-                                : colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            if (visible.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 24),
-                child: EmptyStateView(
-                  icon: Symbols.verified_user_rounded,
-                  title: 'All clear',
-                  subtitle:
-                      'No active alerts in this category. Tap any test button above to simulate a live incident.',
                 ),
-              )
-            else
-              ...visible.map((alert) {
-                final Color sevColor = switch (alert.severity) {
-                  AlertSeverity.critical => isDark
-                      ? SmartHomeColors.dangerDarkFg
-                      : SmartHomeColors.dangerLightFg,
-                  AlertSeverity.warning => isDark
-                      ? SmartHomeColors.unlockedDarkFg
-                      : SmartHomeColors.unlockedLightFg,
-                  AlertSeverity.info => accent,
-                };
-                final Color sevBg = switch (alert.severity) {
-                  AlertSeverity.critical => isDark
-                      ? SmartHomeColors.dangerDarkBg
-                      : SmartHomeColors.dangerLightBg,
-                  AlertSeverity.warning => isDark
-                      ? SmartHomeColors.unlockedDarkBg
-                      : SmartHomeColors.unlockedLightBg,
-                  AlertSeverity.info => isDark
-                      ? SmartHomeColors.lockedTileDarkBg
-                      : SmartHomeColors.lockedTileLightBg,
-                };
+                const SizedBox(height: 12),
 
-                final isBusy = _busyAlertId == alert.id;
-                final timeLabel = alert.lock.updatedAt != null
-                    ? DateFormat.MMMd().add_jm().format(alert.lock.updatedAt!)
-                    : 'Just now';
-
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? SmartHomeColors.darkCard
-                          : SmartHomeColors.lightSurface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: alert.severity == AlertSeverity.critical
-                            ? sevColor.withValues(alpha: 0.45)
-                            : borderColor,
-                      ),
-                    ),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => LockDetailScreen(
-                              lockId: alert.lock.id,
-                              initialLock: alert.lock,
-                              authService: widget.authService,
-                              lockService: widget.lockService,
+                // Filter chips
+                SizedBox(
+                  height: 34,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: chips.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 6),
+                    itemBuilder: (context, index) {
+                      final item = chips[index];
+                      final selected = _selectedFilter == item.id;
+                      return InkWell(
+                        onTap: () => setState(() => _selectedFilter = item.id),
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? accent
+                                : (isDark
+                                    ? SmartHomeColors.darkCard
+                                    : SmartHomeColors.lightSurface),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color:
+                                  selected ? Colors.transparent : borderColor,
                             ),
                           ),
-                        );
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  width: 36,
-                                  height: 36,
-                                  decoration: BoxDecoration(
-                                    color: sevBg,
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Icon(
-                                    _iconFor(alert),
-                                    size: 19,
-                                    fill: 1,
-                                    color: sevColor,
+                          child: Center(
+                            child: Text(
+                              item.label,
+                              style: textTheme.labelSmall?.copyWith(
+                                fontSize: 12,
+                                fontWeight: selected
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: selected
+                                    ? (isDark
+                                        ? const Color(0xFF0F1117)
+                                        : Colors.white)
+                                    : colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                if (visible.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: EmptyStateView(
+                      icon: Symbols.mark_email_read_rounded,
+                      title: _selectedFilter == 'unread'
+                          ? 'You\'re all caught up'
+                          : 'All clear',
+                      subtitle: _selectedFilter == 'unread'
+                          ? 'No unread notifications right now.'
+                          : 'No active alerts in this category. Tap any test button above to simulate a live incident.',
+                    ),
+                  )
+                else
+                  ...visible.map((alert) {
+                    final isRead = readIds.contains(alert.id);
+                    final Color sevColor = switch (alert.severity) {
+                      AlertSeverity.critical => isDark
+                          ? SmartHomeColors.dangerDarkFg
+                          : SmartHomeColors.dangerLightFg,
+                      AlertSeverity.warning => isDark
+                          ? SmartHomeColors.unlockedDarkFg
+                          : SmartHomeColors.unlockedLightFg,
+                      AlertSeverity.info => accent,
+                    };
+                    final Color sevBg = switch (alert.severity) {
+                      AlertSeverity.critical => isDark
+                          ? SmartHomeColors.dangerDarkBg
+                          : SmartHomeColors.dangerLightBg,
+                      AlertSeverity.warning => isDark
+                          ? SmartHomeColors.unlockedDarkBg
+                          : SmartHomeColors.unlockedLightBg,
+                      AlertSeverity.info => isDark
+                          ? SmartHomeColors.lockedTileDarkBg
+                          : SmartHomeColors.lockedTileLightBg,
+                    };
+
+                    final isBusy = _busyAlertId == alert.id;
+                    final timeLabel = alert.lock.updatedAt != null
+                        ? DateFormat.MMMd()
+                            .add_jm()
+                            .format(alert.lock.updatedAt!)
+                        : 'Just now';
+
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Opacity(
+                        opacity: isRead ? 0.78 : 1.0,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: isRead
+                                ? (isDark
+                                    ? SmartHomeColors.darkCard
+                                    : SmartHomeColors.lightSurface)
+                                : (isDark
+                                    ? SmartHomeColors.lockedTileDarkBg
+                                    : SmartHomeColors.lockedTileLightBg),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: !isRead &&
+                                      alert.severity == AlertSeverity.critical
+                                  ? sevColor.withValues(alpha: 0.5)
+                                  : !isRead
+                                      ? (isDark
+                                          ? SmartHomeColors.lockedTileDarkBorder
+                                          : SmartHomeColors
+                                              .lockedTileLightBorder)
+                                      : borderColor,
+                            ),
+                          ),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () {
+                              widget.readNotifications.markRead(alert.id);
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => LockDetailScreen(
+                                    lockId: alert.lock.id,
+                                    initialLock: alert.lock,
+                                    authService: widget.authService,
+                                    lockService: widget.lockService,
                                   ),
                                 ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
+                              );
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        alert.title,
-                                        style: textTheme.titleSmall?.copyWith(
-                                          fontSize: 13.5,
+                                      Container(
+                                        width: 36,
+                                        height: 36,
+                                        decoration: BoxDecoration(
+                                          color: sevBg,
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                        child: Icon(
+                                          _iconFor(alert),
+                                          size: 19,
+                                          fill: 1,
+                                          color: sevColor,
                                         ),
                                       ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        alert.description,
-                                        style: textTheme.bodySmall?.copyWith(
-                                          fontSize: 11.5,
-                                          color: colorScheme.onSurfaceVariant,
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                if (!isRead)
+                                                  Container(
+                                                    width: 7,
+                                                    height: 7,
+                                                    margin:
+                                                        const EdgeInsets.only(
+                                                      right: 6,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: sevColor,
+                                                      shape: BoxShape.circle,
+                                                    ),
+                                                  ),
+                                                Expanded(
+                                                  child: Text(
+                                                    alert.title,
+                                                    style: textTheme.titleSmall
+                                                        ?.copyWith(
+                                                      fontSize: 13.5,
+                                                      fontWeight: isRead
+                                                          ? FontWeight.w500
+                                                          : FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              alert.description,
+                                              style:
+                                                  textTheme.bodySmall?.copyWith(
+                                                fontSize: 11.5,
+                                                color: colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ],
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  '${alert.lock.serial} · ${alert.lock.zone} · $timeLabel',
-                                  style: textTheme.bodySmall?.copyWith(
-                                    fontSize: 10.5,
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                                SizedBox(
-                                  height: 30,
-                                  child: alert.actionType ==
-                                          AlertActionType.inspect
-                                      ? OutlinedButton(
-                                          onPressed: () => _handleAction(alert),
-                                          style: OutlinedButton.styleFrom(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 10,
-                                            ),
-                                            textStyle: const TextStyle(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          '${alert.lock.serial} · ${alert.lock.zone} · $timeLabel',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: textTheme.bodySmall?.copyWith(
+                                            fontSize: 10.5,
+                                            color: colorScheme.onSurfaceVariant,
                                           ),
-                                          child: Text(alert.actionLabel),
-                                        )
-                                      : FilledButton.tonal(
-                                          onPressed: isBusy
-                                              ? null
-                                              : () => _handleAction(alert),
-                                          style: FilledButton.styleFrom(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 10,
-                                            ),
-                                            textStyle: const TextStyle(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                          child: isBusy
-                                              ? const SizedBox(
-                                                  width: 13,
-                                                  height: 13,
-                                                  child:
-                                                      CircularProgressIndicator(
-                                                    strokeWidth: 2,
-                                                  ),
-                                                )
-                                              : Text(alert.actionLabel),
                                         ),
-                                ),
-                              ],
+                                      ),
+                                      TextButton(
+                                        onPressed: () => widget
+                                            .readNotifications
+                                            .toggleRead(alert.id),
+                                        style: TextButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          isRead ? 'Unread' : 'Mark read',
+                                          style: const TextStyle(fontSize: 11),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      SizedBox(
+                                        height: 30,
+                                        child: alert.actionType ==
+                                                AlertActionType.inspect
+                                            ? OutlinedButton(
+                                                onPressed: () =>
+                                                    _handleAction(alert),
+                                                style: OutlinedButton.styleFrom(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                    horizontal: 10,
+                                                  ),
+                                                  textStyle: const TextStyle(
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                                child: Text(alert.actionLabel),
+                                              )
+                                            : FilledButton.tonal(
+                                                onPressed: isBusy
+                                                    ? null
+                                                    : () =>
+                                                        _handleAction(alert),
+                                                style: FilledButton.styleFrom(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                    horizontal: 10,
+                                                  ),
+                                                  textStyle: const TextStyle(
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                                child: isBusy
+                                                    ? const SizedBox(
+                                                        width: 13,
+                                                        height: 13,
+                                                        child:
+                                                            CircularProgressIndicator(
+                                                          strokeWidth: 2,
+                                                        ),
+                                                      )
+                                                    : Text(alert.actionLabel),
+                                              ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                );
-              }),
-          ],
+                    );
+                  }),
+              ],
+            );
+          },
         );
       },
     );

@@ -64,6 +64,7 @@ import {
 import { StatusBadge } from '@/components/StatusBadge';
 import { BatteryIndicator } from '@/components/BatteryIndicator';
 import { LockToggleButton } from '@/components/LockToggleButton';
+import { LockHealthAndShareCards } from '@/components/LockHealthAndShareCards';
 import { LockSettingsCard } from '@/components/LockSettingsCard';
 import type { LockActivity, LockFeatures, SmartLock } from '@/types/lock';
 
@@ -403,6 +404,83 @@ export function LockDetailPage() {
                     }}
                   >
                     Reconnect
+                  </Button>
+                </Alert.Root>
+              )}
+
+              {lock.failedAttempts > 0 && (
+                <Alert.Root
+                  status="warning"
+                  variant="surface"
+                  alignItems="center"
+                >
+                  <Alert.Indicator>
+                    <KeyRound />
+                  </Alert.Indicator>
+                  <Alert.Content>
+                    <Alert.Title>
+                      {lock.failedAttempts} wrong PIN{' '}
+                      {lock.failedAttempts === 1 ? 'attempt' : 'attempts'}{' '}
+                      detected
+                    </Alert.Title>
+                    <Alert.Description>
+                      Invalid access code entered on &ldquo;{lock.name}&rdquo;.
+                      Review recent activity and clear once verified.
+                    </Alert.Description>
+                  </Alert.Content>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    colorPalette="amber"
+                    onClick={async () => {
+                      await updateLockConfig(lock.id, { failedAttempts: 0 });
+                      toaster.create({
+                        type: 'success',
+                        title: 'Wrong PIN alert cleared',
+                        description: `Cleared failed access counter on "${lock.name}".`,
+                        closable: true,
+                      });
+                    }}
+                  >
+                    Clear Alert
+                  </Button>
+                </Alert.Root>
+              )}
+
+              {lock.tamperAlert && (
+                <Alert.Root
+                  status="error"
+                  variant="surface"
+                  alignItems="center"
+                >
+                  <Alert.Indicator>
+                    <ShieldAlert />
+                  </Alert.Indicator>
+                  <Alert.Content>
+                    <Alert.Title>Tamper alert triggered</Alert.Title>
+                    <Alert.Description>
+                      {lock.tamperReason ||
+                        'Unusual shackle vibration or cut sensor triggered.'}
+                    </Alert.Description>
+                  </Alert.Content>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    colorPalette="red"
+                    onClick={async () => {
+                      await updateLockConfig(lock.id, {
+                        tamperAlert: false,
+                        tamperReason: '',
+                      });
+                      toaster.create({
+                        type: 'success',
+                        title: 'Tamper alert dismissed',
+                        description: `Sensor alert acknowledged for "${lock.name}".`,
+                        closable: true,
+                      });
+                    }}
+                  >
+                    Dismiss
                   </Button>
                 </Alert.Root>
               )}
@@ -1059,6 +1137,9 @@ export function LockDetailPage() {
               </Grid>
             </Card.Body>
           </Card.Root>
+
+          {/* HARDWARE COMPONENT HEALTH & SHARED ACCESS */}
+          <LockHealthAndShareCards lock={lock} />
 
           {/* DEVICE CONFIGURATION, OTA FIRMWARE & MAINTENANCE */}
           <LockSettingsCard lock={lock} onDeleted={() => navigate('/')} />

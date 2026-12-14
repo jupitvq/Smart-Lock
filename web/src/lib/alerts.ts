@@ -45,6 +45,32 @@ export const DEFAULT_ALERT_PREFS: AlertPreferences = {
 };
 
 const PREFS_STORAGE_KEY = 'smart-lock:alert-prefs';
+const READ_IDS_STORAGE_KEY = 'smart-lock:read-alerts';
+
+export function loadReadAlertIds(): Set<string> {
+  try {
+    const raw = window.localStorage.getItem(READ_IDS_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? new Set(parsed.filter((v): v is string => typeof v === 'string'))
+      : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+export function saveReadAlertIds(ids: Set<string>): void {
+  try {
+    window.localStorage.setItem(
+      READ_IDS_STORAGE_KEY,
+      JSON.stringify(Array.from(ids)),
+    );
+    window.dispatchEvent(new CustomEvent('smart-lock:alert-read-changed'));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 export function loadAlertPreferences(): AlertPreferences {
   try {

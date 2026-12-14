@@ -12,6 +12,7 @@ import '../services/auth_service.dart';
 import '../services/lock_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/device_config_section.dart';
+import '../widgets/hardware_and_share_section.dart';
 import '../widgets/state_views.dart';
 
 class LockDetailScreen extends StatefulWidget {
@@ -590,6 +591,119 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
                           _toast('${lock.name} reconnected');
                         },
                         child: const Text('Reconnect'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              if (lock.failedAttempts > 0) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? SmartHomeColors.unlockedDarkBg
+                        : SmartHomeColors.unlockedLightBg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: (isDark
+                              ? SmartHomeColors.unlockedDarkFg
+                              : SmartHomeColors.unlockedLightFg)
+                          .withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Symbols.pin_rounded,
+                        size: 19,
+                        color: isDark
+                            ? SmartHomeColors.unlockedDarkFg
+                            : SmartHomeColors.unlockedLightFg,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '${lock.failedAttempts} wrong PIN ${lock.failedAttempts == 1 ? 'attempt' : 'attempts'} detected.',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: isDark
+                                ? SmartHomeColors.unlockedDarkFg
+                                : SmartHomeColors.unlockedLightFg,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          await widget.lockService.updateLockConfig(
+                            lockId: lock.id,
+                            failedAttempts: 0,
+                          );
+                          _toast('Cleared wrong PIN alert');
+                        },
+                        child: const Text('Clear'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              if (lock.tamperAlert) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? SmartHomeColors.dangerDarkBg
+                        : SmartHomeColors.dangerLightBg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: (isDark
+                              ? SmartHomeColors.dangerDarkFg
+                              : SmartHomeColors.dangerLightFg)
+                          .withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Symbols.crisis_alert_rounded,
+                        size: 19,
+                        color: isDark
+                            ? SmartHomeColors.dangerDarkFg
+                            : SmartHomeColors.dangerLightFg,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          lock.tamperReason?.isNotEmpty == true
+                              ? 'Tamper: ${lock.tamperReason}'
+                              : 'Tamper shock sensor triggered.',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: isDark
+                                ? SmartHomeColors.dangerDarkFg
+                                : SmartHomeColors.dangerLightFg,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          await widget.lockService.updateLockConfig(
+                            lockId: lock.id,
+                            tamperAlert: false,
+                            tamperReason: '',
+                          );
+                          _toast('Dismissed tamper alert');
+                        },
+                        child: const Text('Dismiss'),
                       ),
                     ],
                   ),
@@ -1373,7 +1487,15 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
 
               const SizedBox(height: 14),
 
-              // 5. DEVICE CONFIGURATION, OTA FIRMWARE & MAINTENANCE
+              // 5. HARDWARE COMPONENT HEALTH & SHARED ACCESS
+              HardwareAndShareSection(
+                lock: lock,
+                lockService: widget.lockService,
+              ),
+
+              const SizedBox(height: 18),
+
+              // 6. DEVICE CONFIGURATION, OTA FIRMWARE & MAINTENANCE
               DeviceConfigSection(
                 lock: lock,
                 lockService: widget.lockService,

@@ -38,6 +38,16 @@ const SEED_LOCKS = [
     firmware: 'v4.3.0',
     signalStrength: -36,
     guestPin: '482910',
+    sharedUsers: [
+      {
+        id: 'share-001',
+        name: 'Dina Pratama',
+        email: 'dina.ops@company.com',
+        role: 'operator',
+        expiresLabel: 'Permanent',
+        grantedAt: '2026-12-10T08:00:00.000Z',
+      },
+    ],
     features: {
       autoLockEnabled: true,
       autoLockSeconds: 30,
@@ -69,6 +79,16 @@ const SEED_LOCKS = [
     failedAttempts: 3,
     tamperAlert: false,
     guestPin: '619402',
+    sharedUsers: [
+      {
+        id: 'share-002',
+        name: 'Budi Courier',
+        email: 'budi.fleet@logistics.io',
+        role: 'guest',
+        expiresLabel: '24 hours',
+        grantedAt: '2026-12-14T10:30:00.000Z',
+      },
+    ],
     features: {
       autoLockEnabled: true,
       autoLockSeconds: 30,
@@ -95,6 +115,16 @@ const SEED_LOCKS = [
     online: true,
     failedAttempts: 2,
     tamperAlert: false,
+    sharedUsers: [
+      {
+        id: 'share-003',
+        name: 'Raka Security Lead',
+        email: 'raka.sec@company.com',
+        role: 'admin',
+        expiresLabel: 'Permanent',
+        grantedAt: '2026-12-01T09:15:00.000Z',
+      },
+    ],
     features: {
       autoLockEnabled: true,
       autoLockSeconds: 15,
@@ -295,6 +325,7 @@ async function seedLocks(uid) {
       online: lock.online ?? true,
       failedAttempts: lock.failedAttempts ?? 0,
       tamperAlert: lock.tamperAlert ?? false,
+      sharedUsers: lock.sharedUsers ?? [],
       features: lock.features,
       updatedAt: lock.updatedAt,
     };

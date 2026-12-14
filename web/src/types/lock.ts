@@ -23,6 +23,17 @@ export interface LockFeatures {
   dropSensorEnabled?: boolean;
 }
 
+export type SharedAccessRole = 'admin' | 'operator' | 'guest';
+
+export interface SharedAccessEntry {
+  id: string;
+  name: string;
+  email: string;
+  role: SharedAccessRole;
+  expiresLabel: string;
+  grantedAt: string;
+}
+
 export interface SmartLock {
   id: string;
   name: string;
@@ -37,6 +48,7 @@ export interface SmartLock {
   failedAttempts: number;
   tamperAlert: boolean;
   tamperReason?: string;
+  sharedUsers: SharedAccessEntry[];
   guestPin?: string;
   features: LockFeatures;
   updatedAt: Date | null;
@@ -63,6 +75,7 @@ export interface LockFirestoreData {
   failedAttempts?: number;
   tamperAlert?: boolean;
   tamperReason?: string;
+  sharedUsers?: SharedAccessEntry[];
   guestPin?: string;
   features?: LockFeatures;
   updatedAt?: Timestamp | null;

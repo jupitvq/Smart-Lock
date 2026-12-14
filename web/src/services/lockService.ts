@@ -27,6 +27,7 @@ import type {
   LockFirestoreData,
   LockStatus,
   NewLockInput,
+  SharedAccessEntry,
   SmartLock,
 } from '@/types/lock';
 
@@ -51,6 +52,7 @@ function mapLock(id: string, data: LockFirestoreData): SmartLock {
       typeof data.failedAttempts === 'number' ? data.failedAttempts : 0,
     tamperAlert: Boolean(data.tamperAlert),
     tamperReason: data.tamperReason,
+    sharedUsers: Array.isArray(data.sharedUsers) ? data.sharedUsers : [],
     guestPin: data.guestPin,
     features: {
       ...spec.defaultFeatures,
@@ -184,6 +186,7 @@ export async function createLock(input: NewLockInput): Promise<string> {
     online: true,
     failedAttempts: 0,
     tamperAlert: false,
+    sharedUsers: [],
     features: {
       ...spec.defaultFeatures,
       ...(input.features ?? {}),
@@ -221,13 +224,17 @@ export interface LockConfigUpdate {
   failedAttempts?: number;
   tamperAlert?: boolean;
   tamperReason?: string;
+  sharedUsers?: SharedAccessEntry[];
 }
 
 export async function updateLockConfig(
   lockId: string,
   patch: LockConfigUpdate,
 ): Promise<void> {
-  const payload: Record<string, string | number | boolean | FieldValue> = {
+  const payload: Record<
+    string,
+    string | number | boolean | SharedAccessEntry[] | FieldValue
+  > = {
     updatedAt: serverTimestamp(),
   };
 
@@ -258,6 +265,9 @@ export async function updateLockConfig(
   }
   if (patch.tamperReason !== undefined) {
     payload.tamperReason = patch.tamperReason;
+  }
+  if (patch.sharedUsers !== undefined) {
+    payload.sharedUsers = patch.sharedUsers;
   }
 
   const lockRef = doc(db, LOCKS_COLLECTION, lockId);

@@ -23,6 +23,7 @@ import { useTheme } from '@/context/ThemeContext';
 import {
   buildPadlockAlerts,
   loadAlertPreferences,
+  loadReadAlertIds,
   type AlertPreferences,
 } from '@/lib/alerts';
 import { useEmulator } from '@/lib/firebase';
@@ -38,15 +39,22 @@ export function Layout({ children }: { children: ReactNode }) {
   const [prefs, setPrefs] = useState<AlertPreferences>(() =>
     loadAlertPreferences(),
   );
+  const [readIds, setReadIds] = useState<Set<string>>(() =>
+    loadReadAlertIds(),
+  );
 
   useEffect(() => {
     const onPrefsChange = () => setPrefs(loadAlertPreferences());
+    const onReadChange = () => setReadIds(loadReadAlertIds());
     window.addEventListener('smart-lock:alert-prefs-changed', onPrefsChange);
-    return () =>
+    window.addEventListener('smart-lock:alert-read-changed', onReadChange);
+    return () => {
       window.removeEventListener(
         'smart-lock:alert-prefs-changed',
         onPrefsChange,
       );
+      window.removeEventListener('smart-lock:alert-read-changed', onReadChange);
+    };
   }, []);
 
   useEffect(() => {
@@ -59,11 +67,12 @@ export function Layout({ children }: { children: ReactNode }) {
 
   const alertSummary = useMemo(() => {
     const alerts = buildPadlockAlerts(locks, prefs);
+    const unread = alerts.filter((a) => !readIds.has(a.id));
     return {
-      total: alerts.length,
-      critical: alerts.filter((a) => a.severity === 'critical').length,
+      unread: unread.length,
+      criticalUnread: unread.filter((a) => a.severity === 'critical').length,
     };
-  }, [locks, prefs]);
+  }, [locks, prefs, readIds]);
 
   const isLocksRoute =
     location.pathname === '/' || location.pathname.startsWith('/locks');
@@ -156,17 +165,17 @@ export function Layout({ children }: { children: ReactNode }) {
                       <Bell />
                     </Icon>
                     <Box as="span" display={{ base: 'none', sm: 'inline' }}>
-                      Alerts
+                      Notifications
                     </Box>
-                    {alertSummary.total > 0 && (
+                    {alertSummary.unread > 0 && (
                       <Badge
                         size="sm"
                         variant="solid"
                         colorPalette={
-                          alertSummary.critical > 0 ? 'red' : 'indigo'
+                          alertSummary.criticalUnread > 0 ? 'red' : 'indigo'
                         }
                       >
-                        {alertSummary.total}
+                        {alertSummary.unread}
                       </Badge>
                     )}
                   </RouterLink>

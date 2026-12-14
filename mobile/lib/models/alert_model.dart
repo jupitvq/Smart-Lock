@@ -93,6 +93,31 @@ class AlertPreferencesController extends ValueNotifier<AlertPreferences> {
   }
 }
 
+class ReadNotificationsController extends ValueNotifier<Set<String>> {
+  ReadNotificationsController() : super(<String>{});
+
+  bool isRead(String alertId) => value.contains(alertId);
+
+  void markRead(String alertId) {
+    if (value.contains(alertId)) return;
+    value = {...value, alertId};
+  }
+
+  void toggleRead(String alertId) {
+    final next = {...value};
+    if (next.contains(alertId)) {
+      next.remove(alertId);
+    } else {
+      next.add(alertId);
+    }
+    value = next;
+  }
+
+  void markAllRead(Iterable<String> alertIds) {
+    value = {...value, ...alertIds};
+  }
+}
+
 List<PadlockAlert> buildPadlockAlerts(
   List<SmartLock> locks, {
   AlertPreferences prefs = const AlertPreferences(),

@@ -150,6 +150,7 @@ class LockService {
       'online': true,
       'failedAttempts': 0,
       'tamperAlert': false,
+      'sharedUsers': const <Map<String, dynamic>>[],
       'features': model.defaultFeatures.toMap(),
       'updatedAt': FieldValue.serverTimestamp(),
     };
@@ -206,6 +207,7 @@ class LockService {
     int? failedAttempts,
     bool? tamperAlert,
     String? tamperReason,
+    List<SharedAccessEntry>? sharedUsers,
   }) async {
     final payload = <String, dynamic>{
       'updatedAt': FieldValue.serverTimestamp(),
@@ -241,6 +243,9 @@ class LockService {
     }
     if (tamperReason != null) {
       payload['tamperReason'] = tamperReason;
+    }
+    if (sharedUsers != null) {
+      payload['sharedUsers'] = sharedUsers.map((u) => u.toMap()).toList();
     }
 
     try {

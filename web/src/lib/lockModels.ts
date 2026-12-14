@@ -310,6 +310,245 @@ export function describeSignalQuality(rssi: number): SignalQuality {
   return { label: 'Weak', colorPalette: 'red', colorToken: 'red.11' };
 }
 
+export type ComponentHealthLevel = 'healthy' | 'warning' | 'critical';
+
+export interface HardwareComponentStatus {
+  id: string;
+  name: string;
+  metric: string;
+  statusLabel: string;
+  level: ComponentHealthLevel;
+}
+
+export function getHardwareComponents(lock: {
+  id: string;
+  model: LockModelId;
+  battery: number;
+  signalStrength: number;
+  online: boolean;
+  tamperAlert: boolean;
+  failedAttempts: number;
+  features: LockFeatures;
+}): HardwareComponentStatus[] {
+  const hash = lock.id
+    .split('')
+    .reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  const cellHealth = Math.max(78, 98 - (hash % 15));
+  const cycles = 48 + (hash % 190);
+  const voltage = (3.2 + (lock.battery / 100) * 1.0).toFixed(2);
+  const sig = describeSignalQuality(lock.signalStrength);
+
+  const items: HardwareComponentStatus[] = [
+    {
+      id: 'battery-cell',
+      name: 'Battery Cell Health',
+      metric: `${cellHealth}% capacity · ${voltage}V · ${cycles} cycles`,
+      statusLabel:
+        lock.battery < 20
+          ? 'Low Charge'
+          : cellHealth >= 85
+            ? 'Good'
+            : 'Aging',
+      level:
+        lock.battery <= 10
+          ? 'critical'
+          : lock.battery < 20 || cellHealth < 85
+            ? 'warning'
+            : 'healthy',
+    },
+    {
+      id: 'shackle-motor',
+      name: 'Shackle Solenoid',
+      metric: lock.online ? '18ms actuator latch · 0 jams' : 'Radio link lost',
+      statusLabel: lock.online ? 'Healthy' : 'Offline',
+      level: lock.online ? 'healthy' : 'critical',
+    },
+  ];
+
+  switch (lock.model) {
+    case 'uwb-shackle':
+      items.push(
+        {
+          id: 'uwb-chip',
+          name: 'UWB Ranging Chip',
+          metric: lock.features.proximityUnlockEnabled
+            ? `Active · ±5cm accuracy (${lock.signalStrength} dBm)`
+            : 'Standby mode',
+          statusLabel: lock.online ? 'Calibrated' : 'Offline',
+          level: lock.online ? 'healthy' : 'warning',
+        },
+        {
+          id: 'bio-sensor',
+          name: '3D Touch ID Sensor',
+          metric: 'Capacitive array · 99.6% match',
+          statusLabel: lock.failedAttempts > 0 ? 'Check Logs' : 'Clean',
+          level: lock.failedAttempts >= 3 ? 'warning' : 'healthy',
+        },
+        {
+          id: 'nfc-coil',
+          name: 'NFC Coil Antenna',
+          metric: '13.56 MHz ISO 14443-A',
+          statusLabel: lock.features.nfcEnabled ? 'Active' : 'Paused',
+          level: 'healthy',
+        },
+        {
+          id: 'seal',
+          name: 'IP67 Weather Seal',
+          metric: 'Gasket integrity verified',
+          statusLabel: lock.tamperAlert ? 'Inspect' : 'Intact',
+          level: lock.tamperAlert ? 'critical' : 'healthy',
+        },
+      );
+      break;
+    case 'bio-padlock':
+      items.push(
+        {
+          id: 'bio-sensor',
+          name: 'Capacitive Fingerprint',
+          metric: 'Surface clean · 0.3s unlock',
+          statusLabel: lock.failedAttempts > 0 ? 'Alert' : 'Optimal',
+          level: lock.failedAttempts >= 3 ? 'warning' : 'healthy',
+        },
+        {
+          id: 'wifi-bridge',
+          name: 'BLE / Wi-Fi Radio',
+          metric: `${lock.signalStrength} dBm (${sig.label})`,
+          statusLabel: lock.online ? sig.label : 'Offline',
+          level: !lock.online
+            ? 'critical'
+            : lock.signalStrength < -75
+              ? 'warning'
+              : 'healthy',
+        },
+        {
+          id: 'cut-loop',
+          name: 'Anti-Cut Shackle Loop',
+          metric: 'Continuity resistance 0.4 Ω',
+          statusLabel: lock.tamperAlert ? 'Triggered' : 'Intact',
+          level: lock.tamperAlert ? 'critical' : 'healthy',
+        },
+      );
+      break;
+    case 'cargo-scan':
+      items.push(
+        {
+          id: 'accel',
+          name: '3-Axis Shock Sensor',
+          metric: lock.tamperAlert
+            ? 'Impact threshold exceeded'
+            : 'Baseline 0.02G · Armed',
+          statusLabel: lock.tamperAlert ? 'Triggered' : 'Armed',
+          level: lock.tamperAlert ? 'critical' : 'healthy',
+        },
+        {
+          id: 'ltem',
+          name: 'LTE-M Cellular Modem',
+          metric: `${lock.signalStrength} dBm (${sig.label})`,
+          statusLabel: lock.online ? 'Registered' : 'Offline',
+          level: !lock.online
+            ? 'critical'
+            : lock.signalStrength < -75
+              ? 'warning'
+              : 'healthy',
+        },
+        {
+          id: 'gps',
+          name: 'GPS Asset Receiver',
+          metric: '3D Fix · 8 satellites locked',
+          statusLabel: lock.online ? 'Locked' : 'Last Fix',
+          level: lock.online ? 'healthy' : 'warning',
+        },
+      );
+      break;
+    case 'solar-padlock':
+      items.push(
+        {
+          id: 'solar-panel',
+          name: 'Solar Trickle Strip',
+          metric: lock.features.solarBoostEnabled
+            ? '+4.2W MPPT boost · 96% eff.'
+            : '+1.8W standard trickle',
+          statusLabel: 'Charging',
+          level: 'healthy',
+        },
+        {
+          id: 'ip68-moisture',
+          name: 'IP68 Moisture Sensor',
+          metric: 'Internal enclosure 0% RH',
+          statusLabel: lock.tamperAlert ? 'Check Seal' : 'Dry',
+          level: lock.tamperAlert ? 'critical' : 'healthy',
+        },
+        {
+          id: 'zigbee',
+          name: 'Zigbee 3.0 Mesh Radio',
+          metric: `${lock.signalStrength} dBm (${sig.label})`,
+          statusLabel: lock.online ? sig.label : 'Offline',
+          level: !lock.online
+            ? 'critical'
+            : lock.signalStrength < -75
+              ? 'warning'
+              : 'healthy',
+        },
+      );
+      break;
+    case 'titan-vault':
+      items.push(
+        {
+          id: 'boron-shackle',
+          name: 'Boron Shackle Sensor',
+          metric: '14mm alloy · tension normal',
+          statusLabel: lock.tamperAlert ? 'Tamper' : 'Intact',
+          level: lock.tamperAlert ? 'critical' : 'healthy',
+        },
+        {
+          id: 'siren-driver',
+          name: '110 dB Piezo Siren',
+          metric: lock.features.tamperAlarmEnabled
+            ? 'Armed · Acoustic driver OK'
+            : 'Disarmed',
+          statusLabel: 'Ready',
+          level: 'healthy',
+        },
+        {
+          id: 'lorawan',
+          name: 'LoRaWAN Sub-GHz Radio',
+          metric: `${lock.signalStrength} dBm · SF7 (${sig.label})`,
+          statusLabel: lock.online ? 'Linked' : 'Offline',
+          level: !lock.online
+            ? 'critical'
+            : lock.signalStrength < -75
+              ? 'warning'
+              : 'healthy',
+        },
+      );
+      break;
+    case 'core-mini':
+      items.push(
+        {
+          id: 'ble-soc',
+          name: 'BLE 5.3 Controller',
+          metric: `${lock.signalStrength} dBm (${sig.label})`,
+          statusLabel: lock.online ? sig.label : 'Offline',
+          level: !lock.online
+            ? 'critical'
+            : lock.signalStrength < -75
+              ? 'warning'
+              : 'healthy',
+        },
+        {
+          id: 'buzzer',
+          name: '85 dB Acoustic Finder',
+          metric: 'Piezo transducer tested OK',
+          statusLabel: 'Ready',
+          level: 'healthy',
+        },
+      );
+      break;
+  }
+
+  return items;
+}
+
 export function discoverNearbyMockDevices(): DiscoveredBleDevice[] {
   const presets: Array<{
     model: LockModelId;

@@ -374,6 +374,68 @@ class LockFeatures {
   }
 }
 
+class SharedAccessEntry {
+  const SharedAccessEntry({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.role,
+    required this.expiresLabel,
+    required this.grantedAt,
+  });
+
+  final String id;
+  final String name;
+  final String email;
+  final String role; // 'admin' | 'operator' | 'guest'
+  final String expiresLabel;
+  final String grantedAt;
+
+  String get roleLabel => switch (role) {
+        'admin' => 'Admin',
+        'guest' => 'Guest',
+        _ => 'Operator',
+      };
+
+  Map<String, dynamic> toMap() => <String, dynamic>{
+        'id': id,
+        'name': name,
+        'email': email,
+        'role': role,
+        'expiresLabel': expiresLabel,
+        'grantedAt': grantedAt,
+      };
+
+  factory SharedAccessEntry.fromMap(Map<String, dynamic> map) {
+    return SharedAccessEntry(
+      id: (map['id'] as String?) ?? '',
+      name: (map['name'] as String?) ?? '',
+      email: (map['email'] as String?) ?? '',
+      role: (map['role'] as String?) ?? 'operator',
+      expiresLabel: (map['expiresLabel'] as String?) ?? 'Permanent',
+      grantedAt: (map['grantedAt'] as String?) ?? '',
+    );
+  }
+}
+
+enum ComponentHealthLevel { healthy, warning, critical }
+
+class HardwareComponentStatus {
+  const HardwareComponentStatus({
+    required this.id,
+    required this.name,
+    required this.metric,
+    required this.statusLabel,
+    required this.level,
+  });
+
+  final String id;
+  final String name;
+  final String metric;
+  final String statusLabel;
+  final ComponentHealthLevel level;
+}
+
 class SmartLock {
   const SmartLock({
     required this.id,
@@ -390,6 +452,7 @@ class SmartLock {
     this.failedAttempts = 0,
     this.tamperAlert = false,
     this.tamperReason,
+    this.sharedUsers = const <SharedAccessEntry>[],
     this.guestPin,
     this.features = const LockFeatures(),
   });
@@ -408,6 +471,7 @@ class SmartLock {
   final int failedAttempts;
   final bool tamperAlert;
   final String? tamperReason;
+  final List<SharedAccessEntry> sharedUsers;
   final String? guestPin;
   final LockFeatures features;
 
@@ -431,6 +495,15 @@ class SmartLock {
         ? data['features'] as Map<String, dynamic>
         : null;
 
+    final rawShared = data['sharedUsers'];
+    final sharedList = rawShared is List
+        ? rawShared
+            .whereType<Map>()
+            .map((m) =>
+                SharedAccessEntry.fromMap(Map<String, dynamic>.from(m)))
+            .toList()
+        : <SharedAccessEntry>[];
+
     return SmartLock(
       id: doc.id,
       name: (data['name'] as String?) ?? 'Unnamed Padlock',
@@ -447,6 +520,7 @@ class SmartLock {
       failedAttempts: (data['failedAttempts'] as num?)?.round() ?? 0,
       tamperAlert: (data['tamperAlert'] as bool?) ?? false,
       tamperReason: data['tamperReason'] as String?,
+      sharedUsers: sharedList,
       guestPin: data['guestPin'] as String?,
       features: LockFeatures.fromMap(rawFeatures, model.defaultFeatures),
       updatedAt: rawTimestamp is Timestamp ? rawTimestamp.toDate() : null,
@@ -584,4 +658,238 @@ bool isFirmwareUpdateAvailable(String current, String latest) {
   if (l[0] != c[0]) return l[0] > c[0];
   if (l[1] != c[1]) return l[1] > c[1];
   return l[2] > c[2];
+}
+
+List<HardwareComponentStatus> getHardwareComponents(SmartLock lock) {
+  final hash = lock.id.codeUnits.fold<int>(0, (acc, v) => acc + v);
+  final cellHealth = (98 - (hash % 15)).clamp(78, 99);
+  final cycles = 48 + (hash % 190);
+  final voltage = (3.2 + (lock.battery / 100.0) * 1.0).toStringAsFixed(2);
+  final sig = describeSignalQuality(lock.signalStrength);
+
+  final items = <HardwareComponentStatus>[
+    HardwareComponentStatus(
+      id: 'battery-cell',
+      name: 'Battery Cell Health',
+      metric: '$cellHealth% · ${voltage}V · $cycles cycles',
+      statusLabel: lock.isLowBattery
+          ? 'Low'
+          : (cellHealth >= 85 ? 'Good' : 'Aging'),
+      level: lock.battery <= 10
+          ? ComponentHealthLevel.critical
+          : (lock.isLowBattery || cellHealth < 85)
+              ? ComponentHealthLevel.warning
+              : ComponentHealthLevel.healthy,
+    ),
+    HardwareComponentStatus(
+      id: 'shackle-motor',
+      name: 'Shackle Solenoid',
+      metric: lock.online ? '18ms latch · 0 jams' : 'Radio link lost',
+      statusLabel: lock.online ? 'Healthy' : 'Offline',
+      level: lock.online
+          ? ComponentHealthLevel.healthy
+          : ComponentHealthLevel.critical,
+    ),
+  ];
+
+  switch (lock.model) {
+    case LockModelType.uwbShackle:
+      items.addAll([
+        HardwareComponentStatus(
+          id: 'uwb-chip',
+          name: 'UWB Ranging Chip',
+          metric: lock.features.proximityUnlockEnabled
+              ? 'Active · ±5cm (${lock.signalStrength} dBm)'
+              : 'Standby mode',
+          statusLabel: lock.online ? 'Calibrated' : 'Offline',
+          level: lock.online
+              ? ComponentHealthLevel.healthy
+              : ComponentHealthLevel.warning,
+        ),
+        HardwareComponentStatus(
+          id: 'bio-sensor',
+          name: '3D Touch ID Sensor',
+          metric: 'Capacitive · 99.6% match',
+          statusLabel: lock.failedAttempts > 0 ? 'Check' : 'Clean',
+          level: lock.failedAttempts >= 3
+              ? ComponentHealthLevel.warning
+              : ComponentHealthLevel.healthy,
+        ),
+        HardwareComponentStatus(
+          id: 'nfc-coil',
+          name: 'NFC Coil Antenna',
+          metric: '13.56 MHz ISO 14443-A',
+          statusLabel: lock.features.nfcEnabled ? 'Active' : 'Paused',
+          level: ComponentHealthLevel.healthy,
+        ),
+        HardwareComponentStatus(
+          id: 'seal',
+          name: 'IP67 Weather Seal',
+          metric: 'Gasket integrity verified',
+          statusLabel: lock.tamperAlert ? 'Inspect' : 'Intact',
+          level: lock.tamperAlert
+              ? ComponentHealthLevel.critical
+              : ComponentHealthLevel.healthy,
+        ),
+      ]);
+      break;
+    case LockModelType.bioPadlock:
+      items.addAll([
+        HardwareComponentStatus(
+          id: 'bio-sensor',
+          name: 'Fingerprint Sensor',
+          metric: 'Capacitive · 0.3s latch',
+          statusLabel: lock.failedAttempts > 0 ? 'Alert' : 'Optimal',
+          level: lock.failedAttempts >= 3
+              ? ComponentHealthLevel.warning
+              : ComponentHealthLevel.healthy,
+        ),
+        HardwareComponentStatus(
+          id: 'wifi-bridge',
+          name: 'BLE / Wi-Fi Radio',
+          metric: '${lock.signalStrength} dBm ($sig)',
+          statusLabel: lock.online ? sig : 'Offline',
+          level: !lock.online
+              ? ComponentHealthLevel.critical
+              : (lock.signalStrength < -75
+                  ? ComponentHealthLevel.warning
+                  : ComponentHealthLevel.healthy),
+        ),
+        HardwareComponentStatus(
+          id: 'cut-loop',
+          name: 'Anti-Cut Loop',
+          metric: 'Continuity 0.4 Ω',
+          statusLabel: lock.tamperAlert ? 'Triggered' : 'Intact',
+          level: lock.tamperAlert
+              ? ComponentHealthLevel.critical
+              : ComponentHealthLevel.healthy,
+        ),
+      ]);
+      break;
+    case LockModelType.cargoScan:
+      items.addAll([
+        HardwareComponentStatus(
+          id: 'accel',
+          name: '3-Axis Shock Sensor',
+          metric: lock.tamperAlert
+              ? 'Impact threshold exceeded'
+              : 'Baseline 0.02G · Armed',
+          statusLabel: lock.tamperAlert ? 'Triggered' : 'Armed',
+          level: lock.tamperAlert
+              ? ComponentHealthLevel.critical
+              : ComponentHealthLevel.healthy,
+        ),
+        HardwareComponentStatus(
+          id: 'ltem',
+          name: 'LTE-M Modem',
+          metric: '${lock.signalStrength} dBm ($sig)',
+          statusLabel: lock.online ? 'Registered' : 'Offline',
+          level: !lock.online
+              ? ComponentHealthLevel.critical
+              : (lock.signalStrength < -75
+                  ? ComponentHealthLevel.warning
+                  : ComponentHealthLevel.healthy),
+        ),
+        HardwareComponentStatus(
+          id: 'gps',
+          name: 'GPS Asset Receiver',
+          metric: '3D Fix · 8 satellites',
+          statusLabel: lock.online ? 'Locked' : 'Last Fix',
+          level: lock.online
+              ? ComponentHealthLevel.healthy
+              : ComponentHealthLevel.warning,
+        ),
+      ]);
+      break;
+    case LockModelType.solarPadlock:
+      items.addAll([
+        HardwareComponentStatus(
+          id: 'solar-panel',
+          name: 'Solar Trickle Strip',
+          metric: lock.features.solarBoostEnabled
+              ? '+4.2W MPPT · 96% eff.'
+              : '+1.8W standard trickle',
+          statusLabel: 'Active',
+          level: ComponentHealthLevel.healthy,
+        ),
+        HardwareComponentStatus(
+          id: 'ip68-moisture',
+          name: 'IP68 Moisture Sensor',
+          metric: 'Enclosure 0% RH',
+          statusLabel: lock.tamperAlert ? 'Check' : 'Dry',
+          level: lock.tamperAlert
+              ? ComponentHealthLevel.critical
+              : ComponentHealthLevel.healthy,
+        ),
+        HardwareComponentStatus(
+          id: 'zigbee',
+          name: 'Zigbee 3.0 Radio',
+          metric: '${lock.signalStrength} dBm ($sig)',
+          statusLabel: lock.online ? sig : 'Offline',
+          level: !lock.online
+              ? ComponentHealthLevel.critical
+              : (lock.signalStrength < -75
+                  ? ComponentHealthLevel.warning
+                  : ComponentHealthLevel.healthy),
+        ),
+      ]);
+      break;
+    case LockModelType.titanVault:
+      items.addAll([
+        HardwareComponentStatus(
+          id: 'boron-shackle',
+          name: 'Boron Shackle Sensor',
+          metric: '14mm alloy · tension OK',
+          statusLabel: lock.tamperAlert ? 'Tamper' : 'Intact',
+          level: lock.tamperAlert
+              ? ComponentHealthLevel.critical
+              : ComponentHealthLevel.healthy,
+        ),
+        HardwareComponentStatus(
+          id: 'siren-driver',
+          name: '110 dB Piezo Siren',
+          metric: lock.features.tamperAlarmEnabled
+              ? 'Armed · Driver OK'
+              : 'Disarmed',
+          statusLabel: 'Ready',
+          level: ComponentHealthLevel.healthy,
+        ),
+        HardwareComponentStatus(
+          id: 'lorawan',
+          name: 'LoRaWAN Radio',
+          metric: '${lock.signalStrength} dBm · SF7',
+          statusLabel: lock.online ? 'Linked' : 'Offline',
+          level: !lock.online
+              ? ComponentHealthLevel.critical
+              : (lock.signalStrength < -75
+                  ? ComponentHealthLevel.warning
+                  : ComponentHealthLevel.healthy),
+        ),
+      ]);
+      break;
+    case LockModelType.coreMini:
+      items.addAll([
+        HardwareComponentStatus(
+          id: 'ble-soc',
+          name: 'BLE 5.3 Controller',
+          metric: '${lock.signalStrength} dBm ($sig)',
+          statusLabel: lock.online ? sig : 'Offline',
+          level: !lock.online
+              ? ComponentHealthLevel.critical
+              : (lock.signalStrength < -75
+                  ? ComponentHealthLevel.warning
+                  : ComponentHealthLevel.healthy),
+        ),
+        HardwareComponentStatus(
+          id: 'buzzer',
+          name: '85 dB Acoustic Finder',
+          metric: 'Piezo transducer OK',
+          statusLabel: 'Ready',
+          level: ComponentHealthLevel.healthy,
+        ),
+      ]);
+      break;
+  }
+
+  return items;
 }

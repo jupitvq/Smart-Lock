@@ -152,6 +152,91 @@ void main() {
         isTrue,
       );
     });
+
+    test('computes model-specific hardware component health statuses', () {
+      const uwb = SmartLock(
+        id: 'hw-uwb',
+        name: 'Warehouse Main Gate',
+        serial: 'LK000101',
+        status: LockStatus.locked,
+        battery: 88,
+        model: LockModelType.uwbShackle,
+        updatedAt: null,
+      );
+      const solar = SmartLock(
+        id: 'hw-solar',
+        name: 'Roof Generator Hatch',
+        serial: 'LK000102',
+        status: LockStatus.locked,
+        battery: 8,
+        model: LockModelType.solarPadlock,
+        online: false,
+        tamperAlert: true,
+        updatedAt: null,
+      );
+      const titan = SmartLock(
+        id: 'hw-titan',
+        name: 'Server Cage Rack B',
+        serial: 'LK000103',
+        status: LockStatus.locked,
+        battery: 95,
+        model: LockModelType.titanVault,
+        updatedAt: null,
+      );
+
+      final uwbParts = getHardwareComponents(uwb);
+      expect(uwbParts.any((c) => c.id == 'battery-cell'), isTrue);
+      expect(uwbParts.any((c) => c.id == 'uwb-chip'), isTrue);
+      expect(uwbParts.any((c) => c.id == 'solar-panel'), isFalse);
+
+      final solarParts = getHardwareComponents(solar);
+      expect(solarParts.any((c) => c.id == 'solar-panel'), isTrue);
+      expect(
+        solarParts.firstWhere((c) => c.id == 'battery-cell').level,
+        ComponentHealthLevel.critical,
+      );
+      expect(
+        solarParts.firstWhere((c) => c.id == 'shackle-motor').level,
+        ComponentHealthLevel.critical,
+      );
+      expect(
+        solarParts.firstWhere((c) => c.id == 'ip68-moisture').level,
+        ComponentHealthLevel.critical,
+      );
+
+      final titanParts = getHardwareComponents(titan);
+      expect(titanParts.any((c) => c.id == 'boron-shackle'), isTrue);
+      expect(titanParts.any((c) => c.id == 'siren-driver'), isTrue);
+      expect(titanParts.any((c) => c.id == 'lorawan'), isTrue);
+    });
+
+    test('serializes SharedAccessEntry and tracks read notifications', () {
+      const entry = SharedAccessEntry(
+        id: 'shr-1',
+        name: 'Dina Pratama',
+        email: 'dina@example.com',
+        role: 'admin',
+        expiresLabel: 'Permanent',
+        grantedAt: '2026-12-14T10:00:00Z',
+      );
+      final restored = SharedAccessEntry.fromMap(entry.toMap());
+      expect(restored.id, 'shr-1');
+      expect(restored.name, 'Dina Pratama');
+      expect(restored.email, 'dina@example.com');
+      expect(restored.roleLabel, 'Admin');
+      expect(restored.expiresLabel, 'Permanent');
+
+      final controller = ReadNotificationsController();
+      expect(controller.isRead('a1:tamper'), isFalse);
+      controller.markRead('a1:tamper');
+      expect(controller.isRead('a1:tamper'), isTrue);
+      controller.toggleRead('a1:tamper');
+      expect(controller.isRead('a1:tamper'), isFalse);
+      controller.markAllRead(const ['a1:tamper', 'a1:offline']);
+      expect(controller.isRead('a1:tamper'), isTrue);
+      expect(controller.isRead('a1:offline'), isTrue);
+      controller.dispose();
+    });
   });
 
   group('UI widgets', () {

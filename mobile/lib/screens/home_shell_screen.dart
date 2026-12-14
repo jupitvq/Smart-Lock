@@ -38,6 +38,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   // open duplicate HTTP/1.1 streams against the local Firestore Emulator.
   late Stream<LockSnapshotData> _sharedLocksStream;
   final AlertPreferencesController _alertPrefs = AlertPreferencesController();
+  final ReadNotificationsController _readNotifications =
+      ReadNotificationsController();
   Timer? _initialOfflineTimer;
   bool _initialTimedOut = false;
 
@@ -70,6 +72,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   void dispose() {
     _initialOfflineTimer?.cancel();
     _alertPrefs.dispose();
+    _readNotifications.dispose();
     super.dispose();
   }
 
@@ -93,194 +96,209 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         return ValueListenableBuilder<AlertPreferences>(
           valueListenable: _alertPrefs,
           builder: (context, prefs, _) {
-            final locks = snapshot.data?.locks ?? const [];
-            final activeAlerts = buildPadlockAlerts(locks, prefs: prefs);
-            final alertCount = activeAlerts.length;
-            final hasCritical = activeAlerts
-                .any((a) => a.severity == AlertSeverity.critical);
+            return ValueListenableBuilder<Set<String>>(
+              valueListenable: _readNotifications,
+              builder: (context, readIds, _) {
+                final locks = snapshot.data?.locks ?? const [];
+                final activeAlerts = buildPadlockAlerts(locks, prefs: prefs);
+                final unreadAlerts =
+                    activeAlerts.where((a) => !readIds.contains(a.id)).toList();
+                final unreadCount = unreadAlerts.length;
+                final hasCriticalUnread = unreadAlerts
+                    .any((a) => a.severity == AlertSeverity.critical);
 
-            return Scaffold(
-              appBar: AppBar(
-                toolbarHeight: 60,
-                titleSpacing: 16,
-                bottom: PreferredSize(
-                  preferredSize: const Size.fromHeight(1),
-                  child: Container(height: 1, color: borderColor),
-                ),
-                title: Row(
-                  children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? SmartHomeColors.lockedTileDarkBg
-                            : SmartHomeColors.lockedTileLightBg,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: isDark
-                              ? SmartHomeColors.lockedTileDarkBorder
-                              : SmartHomeColors.lockedTileLightBorder,
-                        ),
-                      ),
-                      child: Icon(
-                        Symbols.lock_rounded,
-                        size: 18,
-                        fill: 1,
-                        color: isDark
-                            ? SmartHomeColors.seedDark
-                            : SmartHomeColors.seedLight,
-                      ),
+                return Scaffold(
+                  appBar: AppBar(
+                    toolbarHeight: 60,
+                    titleSpacing: 16,
+                    bottom: PreferredSize(
+                      preferredSize: const Size.fromHeight(1),
+                      child: Container(height: 1, color: borderColor),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            switch (_selectedIndex) {
-                              0 => 'Padlocks',
-                              1 => 'Alerts',
-                              2 => 'Pair Device',
-                              _ => 'Scenes',
-                            },
-                            style: textTheme.titleMedium?.copyWith(
-                              fontSize: 15.5,
+                    title: Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? SmartHomeColors.lockedTileDarkBg
+                                : SmartHomeColors.lockedTileLightBg,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: isDark
+                                  ? SmartHomeColors.lockedTileDarkBorder
+                                  : SmartHomeColors.lockedTileLightBorder,
                             ),
                           ),
-                          Text(
-                            widget.useEmulator
-                                ? '$userLabel · Emulator'
-                                : userLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.bodySmall?.copyWith(
-                              fontSize: 11,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                actions: [
-                  IconButton(
-                    tooltip: isDark ? 'Light mode' : 'Dark mode',
-                    onPressed: () => widget.themeController.toggle(brightness),
-                    icon: Icon(
-                      isDark
-                          ? Symbols.light_mode_rounded
-                          : Symbols.dark_mode_rounded,
-                      size: 20,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Account settings',
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => AccountSettingsScreen(
-                            authService: widget.authService,
-                            themeController: widget.themeController,
-                            alertPrefs: _alertPrefs,
-                            useEmulator: widget.useEmulator,
+                          child: Icon(
+                            Symbols.lock_rounded,
+                            size: 18,
+                            fill: 1,
+                            color: isDark
+                                ? SmartHomeColors.seedDark
+                                : SmartHomeColors.seedLight,
                           ),
                         ),
-                      );
-                    },
-                    icon: const Icon(Symbols.account_circle_rounded, size: 22),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-              ),
-              body: IndexedStack(
-                index: _selectedIndex,
-                children: [
-                  LockListScreen(
-                    authService: widget.authService,
-                    lockService: widget.lockService,
-                    snapshot: snapshot,
-                    initialTimedOut: _initialTimedOut,
-                    onRetry: _retryStream,
-                    onOpenAutoPair: () => _goToTab(2),
-                  ),
-                  AlertsScreen(
-                    authService: widget.authService,
-                    lockService: widget.lockService,
-                    snapshot: snapshot,
-                    alertPrefs: _alertPrefs,
-                    onRetry: _retryStream,
-                  ),
-                  AutoPairScreen(
-                    lockService: widget.lockService,
-                    onPairedSuccess: () => _goToTab(0),
-                  ),
-                  SmartScenesScreen(
-                    authService: widget.authService,
-                    lockService: widget.lockService,
-                    snapshot: snapshot,
-                    onRetry: _retryStream,
-                  ),
-                ],
-              ),
-              bottomNavigationBar: DecoratedBox(
-                decoration: BoxDecoration(
-                  border: Border(top: BorderSide(color: borderColor)),
-                ),
-                child: NavigationBar(
-                  selectedIndex: _selectedIndex,
-                  onDestinationSelected: _goToTab,
-                  labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-                  destinations: [
-                    const NavigationDestination(
-                      icon: Icon(Symbols.lock_rounded),
-                      selectedIcon: Icon(Symbols.lock_rounded, fill: 1),
-                      label: 'Padlocks',
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                switch (_selectedIndex) {
+                                  0 => 'Padlocks',
+                                  1 => 'Notifications',
+                                  2 => 'Pair Device',
+                                  _ => 'Scenes',
+                                },
+                                style: textTheme.titleMedium?.copyWith(
+                                  fontSize: 15.5,
+                                ),
+                              ),
+                              Text(
+                                widget.useEmulator
+                                    ? '$userLabel · Emulator'
+                                    : userLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodySmall?.copyWith(
+                                  fontSize: 11,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    NavigationDestination(
-                      icon: Badge.count(
-                        count: alertCount,
-                        isLabelVisible: alertCount > 0,
-                        backgroundColor: hasCritical
-                            ? (isDark
-                                ? SmartHomeColors.dangerDarkFg
-                                : SmartHomeColors.dangerLightFg)
-                            : (isDark
-                                ? SmartHomeColors.seedDark
-                                : SmartHomeColors.seedLight),
-                        child: const Icon(Symbols.notifications_rounded),
+                    actions: [
+                      IconButton(
+                        tooltip: isDark ? 'Light mode' : 'Dark mode',
+                        onPressed: () =>
+                            widget.themeController.toggle(brightness),
+                        icon: Icon(
+                          isDark
+                              ? Symbols.light_mode_rounded
+                              : Symbols.dark_mode_rounded,
+                          size: 20,
+                        ),
                       ),
-                      selectedIcon: Badge.count(
-                        count: alertCount,
-                        isLabelVisible: alertCount > 0,
-                        backgroundColor: hasCritical
-                            ? (isDark
-                                ? SmartHomeColors.dangerDarkFg
-                                : SmartHomeColors.dangerLightFg)
-                            : (isDark
-                                ? SmartHomeColors.seedDark
-                                : SmartHomeColors.seedLight),
-                        child:
-                            const Icon(Symbols.notifications_rounded, fill: 1),
+                      IconButton(
+                        tooltip: 'Account settings',
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => AccountSettingsScreen(
+                                authService: widget.authService,
+                                themeController: widget.themeController,
+                                alertPrefs: _alertPrefs,
+                                useEmulator: widget.useEmulator,
+                              ),
+                            ),
+                          );
+                        },
+                        icon:
+                            const Icon(Symbols.account_circle_rounded, size: 22),
                       ),
-                      label: 'Alerts',
+                      const SizedBox(width: 6),
+                    ],
+                  ),
+                  body: IndexedStack(
+                    index: _selectedIndex,
+                    children: [
+                      LockListScreen(
+                        authService: widget.authService,
+                        lockService: widget.lockService,
+                        snapshot: snapshot,
+                        initialTimedOut: _initialTimedOut,
+                        onRetry: _retryStream,
+                        onOpenAutoPair: () => _goToTab(2),
+                      ),
+                      AlertsScreen(
+                        authService: widget.authService,
+                        lockService: widget.lockService,
+                        snapshot: snapshot,
+                        alertPrefs: _alertPrefs,
+                        readNotifications: _readNotifications,
+                        onRetry: _retryStream,
+                      ),
+                      AutoPairScreen(
+                        lockService: widget.lockService,
+                        onPairedSuccess: () => _goToTab(0),
+                      ),
+                      SmartScenesScreen(
+                        authService: widget.authService,
+                        lockService: widget.lockService,
+                        snapshot: snapshot,
+                        onRetry: _retryStream,
+                      ),
+                    ],
+                  ),
+                  bottomNavigationBar: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border(top: BorderSide(color: borderColor)),
                     ),
-                    const NavigationDestination(
-                      icon: Icon(Symbols.bluetooth_searching_rounded),
-                      selectedIcon:
-                          Icon(Symbols.bluetooth_searching_rounded, fill: 1),
-                      label: 'Pair',
+                    child: NavigationBar(
+                      selectedIndex: _selectedIndex,
+                      onDestinationSelected: _goToTab,
+                      labelBehavior:
+                          NavigationDestinationLabelBehavior.alwaysShow,
+                      destinations: [
+                        const NavigationDestination(
+                          icon: Icon(Symbols.lock_rounded),
+                          selectedIcon: Icon(Symbols.lock_rounded, fill: 1),
+                          label: 'Padlocks',
+                        ),
+                        NavigationDestination(
+                          icon: Badge.count(
+                            count: unreadCount,
+                            isLabelVisible: unreadCount > 0,
+                            backgroundColor: hasCriticalUnread
+                                ? (isDark
+                                    ? SmartHomeColors.dangerDarkFg
+                                    : SmartHomeColors.dangerLightFg)
+                                : (isDark
+                                    ? SmartHomeColors.seedDark
+                                    : SmartHomeColors.seedLight),
+                            child: const Icon(Symbols.notifications_rounded),
+                          ),
+                          selectedIcon: Badge.count(
+                            count: unreadCount,
+                            isLabelVisible: unreadCount > 0,
+                            backgroundColor: hasCriticalUnread
+                                ? (isDark
+                                    ? SmartHomeColors.dangerDarkFg
+                                    : SmartHomeColors.dangerLightFg)
+                                : (isDark
+                                    ? SmartHomeColors.seedDark
+                                    : SmartHomeColors.seedLight),
+                            child: const Icon(
+                              Symbols.notifications_rounded,
+                              fill: 1,
+                            ),
+                          ),
+                          label: 'Notifications',
+                        ),
+                        const NavigationDestination(
+                          icon: Icon(Symbols.bluetooth_searching_rounded),
+                          selectedIcon: Icon(
+                            Symbols.bluetooth_searching_rounded,
+                            fill: 1,
+                          ),
+                          label: 'Pair',
+                        ),
+                        const NavigationDestination(
+                          icon: Icon(Symbols.tune_rounded),
+                          selectedIcon: Icon(Symbols.tune_rounded, fill: 1),
+                          label: 'Scenes',
+                        ),
+                      ],
                     ),
-                    const NavigationDestination(
-                      icon: Icon(Symbols.tune_rounded),
-                      selectedIcon: Icon(Symbols.tune_rounded, fill: 1),
-                      label: 'Scenes',
-                    ),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
             );
           },
         );
