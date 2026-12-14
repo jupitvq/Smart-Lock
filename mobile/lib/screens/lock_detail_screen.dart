@@ -67,6 +67,8 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
     setState(_initStreams);
   }
 
+  static const int _cooldownDurationSec = 4;
+
   int get _actuatorCooldownSeconds {
     final end = _actuatorCooldownUntil;
     if (end == null) return 0;
@@ -74,10 +76,18 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
     return ms <= 0 ? 0 : (ms / 1000).ceil();
   }
 
-  void _startActuatorCooldown([int seconds = 4]) {
+  double get _actuatorCooldownProgress {
+    final end = _actuatorCooldownUntil;
+    if (end == null) return 0;
+    final ms = end.difference(DateTime.now()).inMilliseconds;
+    if (ms <= 0) return 0;
+    return (ms / (_cooldownDurationSec * 1000)).clamp(0.0, 1.0);
+  }
+
+  void _startActuatorCooldown([int seconds = _cooldownDurationSec]) {
     _actuatorCooldownUntil = DateTime.now().add(Duration(seconds: seconds));
     _cooldownTimer?.cancel();
-    _cooldownTimer = Timer.periodic(const Duration(milliseconds: 250), (t) {
+    _cooldownTimer = Timer.periodic(const Duration(milliseconds: 100), (t) {
       if (!mounted) {
         t.cancel();
         return;
@@ -186,11 +196,11 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
         currentStatus: lock.status,
         userId: user.uid,
       );
-      _startActuatorCooldown(4);
+      _startActuatorCooldown(_cooldownDurationSec);
       _toast(
         sourceLabel != null
-            ? '$sourceLabel — ${lock.name} ${next.value}!'
-            : '${lock.name} ${next.value} · 4s cooldown',
+            ? '$sourceLabel — ${lock.name} ${next.value}'
+            : '${lock.name} ${next.value}',
       );
     } catch (e) {
       _toast(describeFirestoreError(e));
@@ -407,32 +417,32 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    final borderColor =
+        isDark ? SmartHomeColors.darkBorder : SmartHomeColors.lightBorder;
+
     return Scaffold(
       appBar: AppBar(
-        centerTitle: true,
-        leading: Padding(
-          padding: const EdgeInsets.all(8),
-          child: InkWell(
-            onTap: () => Navigator.of(context).pop(),
-            borderRadius: BorderRadius.circular(999),
-            child: Container(
-              decoration: BoxDecoration(
-                color: isDark ? SmartHomeColors.darkCard : Colors.white,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Symbols.arrow_back_rounded, size: 20),
-            ),
-          ),
+        toolbarHeight: 60,
+        centerTitle: false,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: borderColor),
+        ),
+        leading: IconButton(
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Symbols.arrow_back_rounded, size: 22),
         ),
         title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              widget.initialLock?.name ?? 'Smart Lock',
-              style: textTheme.titleMedium?.copyWith(fontSize: 16),
+              widget.initialLock?.name ?? 'Smart Padlock',
+              style: textTheme.titleMedium?.copyWith(fontSize: 15.5),
             ),
             if (widget.initialLock != null)
               Text(
-                widget.initialLock!.model.displayName,
+                '${widget.initialLock!.model.displayName} · ${widget.initialLock!.serial}',
                 style: textTheme.bodySmall?.copyWith(
                   fontSize: 11,
                   color: colorScheme.onSurfaceVariant,
@@ -441,29 +451,19 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
           ],
         ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: isDark ? SmartHomeColors.darkCard : Colors.white,
-                shape: BoxShape.circle,
-              ),
-              child: IconButton(
-                padding: EdgeInsets.zero,
-                onPressed: () {
-                  final lock = widget.initialLock;
-                  _toast(
-                    lock != null
-                        ? '${lock.serial} · FW ${lock.firmware} · ${lock.model.protocol}'
-                        : 'AES-256 encrypted',
-                  );
-                },
-                icon: const Icon(Symbols.tune_rounded, size: 19),
-              ),
-            ),
+          IconButton(
+            tooltip: 'Hardware info',
+            onPressed: () {
+              final lock = widget.initialLock;
+              _toast(
+                lock != null
+                    ? '${lock.serial} · FW ${lock.firmware} · ${lock.model.protocol}'
+                    : 'AES-256 encrypted',
+              );
+            },
+            icon: const Icon(Symbols.info_rounded, size: 20),
           ),
+          const SizedBox(width: 6),
         ],
       ),
       body: StreamBuilder<SmartLock?>(
@@ -526,49 +526,46 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
                       : 'Firmware';
 
           return ListView(
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 36),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
             children: [
-              // 1. TOP 4 QUICK-MODE CIRCULAR PILLS (Ref #1 & #2!)
+              // 1. TOP QUICK-MODE CONTROLS
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: quickModes.map((m) {
                   final activeBg = isDark
-                      ? SmartHomeColors.darkLavender
+                      ? SmartHomeColors.seedDark
                       : SmartHomeColors.seedLight;
                   final activeFg =
-                      isDark ? const Color(0xFF140F24) : Colors.white;
+                      isDark ? const Color(0xFF0F1117) : Colors.white;
 
                   return Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: GestureDetector(
+                      child: InkWell(
                         onTap: _savingFeature ? null : m.onTap,
+                        borderRadius: BorderRadius.circular(14),
                         child: Column(
                           children: [
                             AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              height: 48,
+                              duration: const Duration(milliseconds: 160),
+                              height: 44,
                               decoration: BoxDecoration(
                                 color: m.active
                                     ? activeBg
                                     : (isDark
                                         ? SmartHomeColors.darkCard
-                                        : Colors.white),
-                                borderRadius: BorderRadius.circular(18),
-                                boxShadow: m.active
-                                    ? [
-                                        BoxShadow(
-                                          color: activeBg.withValues(alpha: 0.35),
-                                          blurRadius: 12,
-                                          offset: const Offset(0, 4),
-                                        ),
-                                      ]
-                                    : null,
+                                        : SmartHomeColors.lightSurface),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: m.active
+                                      ? Colors.transparent
+                                      : borderColor,
+                                ),
                               ),
                               child: Center(
                                 child: Icon(
                                   m.icon,
-                                  size: 21,
+                                  size: 20,
                                   fill: m.active ? 1 : 0,
                                   color: m.active
                                       ? activeFg
@@ -576,7 +573,7 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 5),
                             Text(
                               m.label,
                               maxLines: 1,
@@ -598,23 +595,17 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
                   );
                 }).toList(),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
 
-              // 2. HERO RADIAL TICK-MARK DIAL CARD (Ref #1 + #2 + #3!)
+              // 2. HERO RADIAL TICK-MARK DIAL CARD
               Container(
-                padding: const EdgeInsets.fromLTRB(18, 22, 18, 24),
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
                 decoration: BoxDecoration(
-                  color: isDark ? SmartHomeColors.darkCard : Colors.white,
-                  borderRadius: BorderRadius.circular(32),
-                  boxShadow: isDark
-                      ? null
-                      : const [
-                          BoxShadow(
-                            color: Color(0x0D0F172A),
-                            blurRadius: 24,
-                            offset: Offset(0, 10),
-                          ),
-                        ],
+                  color: isDark
+                      ? SmartHomeColors.darkCard
+                      : SmartHomeColors.lightSurface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: borderColor),
                 ),
                 child: Column(
                   children: [
@@ -638,24 +629,16 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
                                   : dialAccent,
                             ),
                           ),
-                          // Elevated Inner White/Obsidian Dial Orb
+                          // Clean Inner Dial Surface
                           Container(
-                            width: 146,
-                            height: 146,
+                            width: 142,
+                            height: 142,
                             decoration: BoxDecoration(
                               color: isDark
-                                  ? const Color(0xFF130F21)
-                                  : Colors.white,
+                                  ? SmartHomeColors.darkCanvas
+                                  : SmartHomeColors.lightSurface,
                               shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: dialAccent.withValues(
-                                    alpha: isDark ? 0.22 : 0.14,
-                                  ),
-                                  blurRadius: 24,
-                                  spreadRadius: 2,
-                                ),
-                              ],
+                              border: Border.all(color: borderColor),
                             ),
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -796,81 +779,98 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
                             ),
                           ],
                         ),
-                        // Big Glowing Circular Power / Lock Action Button
-                        GestureDetector(
-                          onTap: (_isToggling || cd > 0)
-                              ? null
-                              : () => _handleToggle(lock),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 220),
-                            width: 72,
-                            height: 72,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: cd > 0
-                                  ? null
-                                  : isDark
-                                      ? null
-                                      : LinearGradient(
-                                          colors: lock.isLocked
-                                              ? const [
-                                                  Color(0xFFF59E0B),
-                                                  Color(0xFFD97706),
-                                                ]
-                                              : const [
-                                                  SmartHomeColors
-                                                      .lightActiveTileStart,
-                                                  SmartHomeColors
-                                                      .lightActiveTileEnd,
-                                                ],
-                                        ),
-                              color: cd > 0
-                                  ? colorScheme.surfaceContainerHighest
-                                  : isDark
-                                      ? (lock.isLocked
-                                          ? SmartHomeColors.darkLime
-                                          : SmartHomeColors.darkLavender)
-                                      : null,
-                              boxShadow: cd > 0
-                                  ? null
-                                  : [
-                                      BoxShadow(
-                                        color: (isDark
-                                                ? SmartHomeColors.darkLime
-                                                : dialAccent)
-                                            .withValues(alpha: 0.4),
-                                        blurRadius: 20,
-                                        offset: const Offset(0, 8),
-                                      ),
-                                    ],
-                            ),
-                            child: Center(
-                              child: _isToggling
-                                  ? SizedBox(
-                                      width: 24,
-                                      height: 24,
+                        // Clean Circular Lock / Unlock Action Button
+                        Material(
+                          color: Colors.transparent,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            onTap: (_isToggling || cd > 0)
+                                ? null
+                                : () => _handleToggle(lock),
+                            customBorder: const CircleBorder(),
+                            child: SizedBox(
+                              width: 66,
+                              height: 66,
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  AnimatedContainer(
+                                    duration: const Duration(milliseconds: 180),
+                                    width: 62,
+                                    height: 62,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: cd > 0
+                                          ? (isDark
+                                              ? SmartHomeColors.darkCanvas
+                                              : SmartHomeColors
+                                                  .lightSubtleSurface)
+                                          : lock.isLocked
+                                              ? (isDark
+                                                  ? SmartHomeColors
+                                                      .unlockedDarkFg
+                                                  : const Color(0xFFD97706))
+                                              : (isDark
+                                                  ? SmartHomeColors.seedDark
+                                                  : SmartHomeColors.seedLight),
+                                      border: cd > 0
+                                          ? Border.all(color: borderColor)
+                                          : null,
+                                    ),
+                                    child: Center(
+                                      child: _isToggling
+                                          ? SizedBox(
+                                              width: 22,
+                                              height: 22,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2.4,
+                                                color: isDark
+                                                    ? const Color(0xFF0F1117)
+                                                    : Colors.white,
+                                              ),
+                                            )
+                                          : cd > 0
+                                              ? Text(
+                                                  '${cd}s',
+                                                  style: textTheme.titleMedium
+                                                      ?.copyWith(
+                                                    fontSize: 16,
+                                                    color: colorScheme
+                                                        .onSurfaceVariant,
+                                                    fontFeatures: const [
+                                                      FontFeature
+                                                          .tabularFigures(),
+                                                    ],
+                                                  ),
+                                                )
+                                              : Icon(
+                                                  lock.isLocked
+                                                      ? Symbols
+                                                          .lock_open_right_rounded
+                                                      : Symbols.lock_rounded,
+                                                  size: 26,
+                                                  fill: lock.isLocked ? 0 : 1,
+                                                  color: isDark
+                                                      ? const Color(0xFF0F1117)
+                                                      : Colors.white,
+                                                ),
+                                    ),
+                                  ),
+                                  if (cd > 0)
+                                    SizedBox(
+                                      width: 62,
+                                      height: 62,
                                       child: CircularProgressIndicator(
-                                        strokeWidth: 2.6,
+                                        value: _actuatorCooldownProgress,
+                                        strokeWidth: 2.5,
                                         color: isDark
-                                            ? const Color(0xFF140F24)
-                                            : Colors.white,
+                                            ? SmartHomeColors.seedDark
+                                            : SmartHomeColors.seedLight,
+                                        backgroundColor: Colors.transparent,
                                       ),
-                                    )
-                                  : cd > 0
-                                      ? Text(
-                                          '${cd}s',
-                                          style: textTheme.titleMedium,
-                                        )
-                                      : Icon(
-                                          lock.isLocked
-                                              ? Symbols.lock_open_right_rounded
-                                              : Symbols.lock_rounded,
-                                          size: 30,
-                                          fill: lock.isLocked ? 0 : 1,
-                                          color: isDark
-                                              ? const Color(0xFF140F24)
-                                              : Colors.white,
-                                        ),
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -879,13 +879,13 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
                             Text(
                               rightStatValue,
                               style: textTheme.titleMedium?.copyWith(
-                                fontSize: 16,
+                                fontSize: 15,
                               ),
                             ),
                             Text(
                               rightStatLabel,
                               style: textTheme.bodySmall?.copyWith(
-                                fontSize: 11.5,
+                                fontSize: 11,
                                 color: colorScheme.onSurfaceVariant,
                               ),
                             ),
@@ -893,13 +893,13 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     Text(
                       cd > 0
-                          ? 'Motor cooldown (${cd}s)...'
+                          ? 'Please wait before toggling again'
                           : (lock.isLocked
-                              ? 'Tap orb to unlock · ${lock.serial}'
-                              : 'Tap orb to lock · ${lock.serial}'),
+                              ? 'Tap to unlock · ${lock.serial}'
+                              : 'Tap to lock · ${lock.serial}'),
                       style: textTheme.bodySmall?.copyWith(
                         fontSize: 11.5,
                         color: colorScheme.onSurfaceVariant,

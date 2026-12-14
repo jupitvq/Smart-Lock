@@ -40,7 +40,7 @@ class _LockListScreenState extends State<LockListScreen> {
   Timer? _cooldownTicker;
   bool _lockingAll = false;
   String _searchQuery = '';
-  String _selectedZone = 'All zones';
+  String _selectedZone = 'All';
 
   int _cooldownSecondsFor(String lockId) {
     final end = _cooldownUntil[lockId];
@@ -53,7 +53,7 @@ class _LockListScreenState extends State<LockListScreen> {
   void _startCooldown(String lockId, {int seconds = 4}) {
     _cooldownUntil[lockId] = DateTime.now().add(Duration(seconds: seconds));
     _cooldownTicker?.cancel();
-    _cooldownTicker = Timer.periodic(const Duration(milliseconds: 300), (t) {
+    _cooldownTicker = Timer.periodic(const Duration(milliseconds: 250), (t) {
       if (!mounted) {
         t.cancel();
         return;
@@ -78,14 +78,7 @@ class _LockListScreenState extends State<LockListScreen> {
     final user = widget.authService.currentUser;
     if (user == null || _togglingIds.contains(lock.id)) return;
     final cd = _cooldownSecondsFor(lock.id);
-    if (cd > 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${lock.name} cooling down (${cd}s)...'),
-        ),
-      );
-      return;
-    }
+    if (cd > 0) return;
 
     setState(() => _togglingIds.add(lock.id));
     try {
@@ -96,10 +89,12 @@ class _LockListScreenState extends State<LockListScreen> {
       );
       _startCooldown(lock.id, seconds: 4);
       if (mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
+            duration: const Duration(seconds: 2),
             content: Text(
-              '${lock.name} ${next == LockStatus.locked ? 'locked' : 'unlocked'} · synced',
+              '${lock.name} ${next == LockStatus.locked ? 'locked' : 'unlocked'}',
             ),
           ),
         );
@@ -131,7 +126,7 @@ class _LockListScreenState extends State<LockListScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Secured $count ${count == 1 ? 'padlock' : 'padlocks'}!',
+              'Locked $count ${count == 1 ? 'padlock' : 'padlocks'}',
             ),
           ),
         );
@@ -198,19 +193,19 @@ class _LockListScreenState extends State<LockListScreen> {
         icon: Symbols.lock_rounded,
         title: 'No smart padlocks paired',
         subtitle:
-            'Use Auto-Pair Radar to discover nearby BLE, UWB & Matter padlocks.',
-        actionLabel: 'Auto-Pair Padlock',
+            'Use Pair to discover nearby BLE, UWB & Matter smart padlocks.',
+        actionLabel: 'Pair Padlock',
         onAction: widget.onOpenAutoPair ?? widget.onRetry,
       );
     }
 
     final zones = <String>[
-      'All zones',
+      'All',
       'Low battery',
       ...{for (final l in allLocks) l.zone},
     ];
     final effectiveZone =
-        zones.contains(_selectedZone) ? _selectedZone : 'All zones';
+        zones.contains(_selectedZone) ? _selectedZone : 'All';
 
     final lockedCount = allLocks.where((l) => l.isLocked).length;
     final unlockedCount = allLocks.length - lockedCount;
@@ -225,7 +220,7 @@ class _LockListScreenState extends State<LockListScreen> {
     final filteredLocks = allLocks.where((lock) {
       if (effectiveZone == 'Low battery' && !lock.isLowBattery) {
         return false;
-      } else if (effectiveZone != 'All zones' &&
+      } else if (effectiveZone != 'All' &&
           effectiveZone != 'Low battery' &&
           lock.zone != effectiveZone) {
         return false;
@@ -237,240 +232,267 @@ class _LockListScreenState extends State<LockListScreen> {
           lock.zone.toLowerCase().contains(q);
     }).toList();
 
+    final borderColor =
+        isDark ? SmartHomeColors.darkBorder : SmartHomeColors.lightBorder;
+    final activeAccent =
+        isDark ? SmartHomeColors.seedDark : SmartHomeColors.seedLight;
+
     return RefreshIndicator(
       onRefresh: () async => widget.onRetry(),
-      child: CustomScrollView(
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(18, 4, 18, 0),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate([
-                Text(
-                  'Your padlocks,\nconnected',
-                  style: textTheme.headlineMedium?.copyWith(fontSize: 28),
-                ),
-                const SizedBox(height: 16),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth >= 580;
+          final gridDelegate = isWide
+              ? const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 235,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  mainAxisExtent: 124,
+                )
+              : const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  mainAxisExtent: 124,
+                );
 
-                _FleetStatusFrostedCard(
-                  total: allLocks.length,
-                  locked: lockedCount,
-                  unlocked: unlockedCount,
-                  avgBattery: avgBattery,
-                  lockingAll: _lockingAll,
-                  onLockAll: () => _handleLockAll(allLocks),
-                ),
-                const SizedBox(height: 14),
-
-                _WeeklySecurityChartCard(
-                  lockedCount: lockedCount,
-                  totalCount: allLocks.length,
-                ),
-                const SizedBox(height: 14),
-
-                if (data.isFromCache) ...[
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
+          return CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate([
+                    _CompactFleetSummaryBar(
+                      total: allLocks.length,
+                      locked: lockedCount,
+                      unlocked: unlockedCount,
+                      avgBattery: avgBattery,
+                      lockingAll: _lockingAll,
+                      onLockAll: () => _handleLockAll(allLocks),
                     ),
-                    decoration: BoxDecoration(
-                      color:
-                          colorScheme.tertiaryContainer.withValues(alpha: 0.7),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Symbols.cloud_off_rounded,
-                          size: 18,
-                          color: colorScheme.onTertiaryContainer,
+                    const SizedBox(height: 10),
+
+                    if (data.isFromCache) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Offline mode — showing cached padlocks.',
-                            style: textTheme.labelMedium?.copyWith(
+                        decoration: BoxDecoration(
+                          color: colorScheme.tertiaryContainer
+                              .withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Symbols.cloud_off_rounded,
+                              size: 16,
                               color: colorScheme.onTertiaryContainer,
                             ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Offline — showing cached padlocks',
+                                style: textTheme.bodySmall?.copyWith(
+                                  fontWeight: FontWeight.w500,
+                                  color: colorScheme.onTertiaryContainer,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    if (lowBatteryLocks.isNotEmpty) ...[
+                      _LowBatteryAlertStrip(lowBatteryLocks: lowBatteryLocks),
+                      const SizedBox(height: 10),
+                    ],
+
+                    // Search field
+                    SizedBox(
+                      height: 44,
+                      child: TextField(
+                        controller: _searchController,
+                        onChanged: (v) => setState(() => _searchQuery = v),
+                        style: textTheme.bodyMedium?.copyWith(fontSize: 13.5),
+                        decoration: InputDecoration(
+                          hintText: 'Search name, serial, zone, or model',
+                          hintStyle: textTheme.bodyMedium?.copyWith(
+                            fontSize: 13,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          prefixIcon: const Icon(
+                            Symbols.search_rounded,
+                            size: 19,
+                          ),
+                          suffixIcon: _searchQuery.isNotEmpty
+                              ? IconButton(
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() => _searchQuery = '');
+                                  },
+                                  icon: const Icon(
+                                    Symbols.close_rounded,
+                                    size: 17,
+                                  ),
+                                )
+                              : null,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+
+                    // Cohesive Zone Filter Chips
+                    SizedBox(
+                      height: 34,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: zones.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 6),
+                        itemBuilder: (context, index) {
+                          final zone = zones[index];
+                          final selected = zone == effectiveZone;
+                          final isLowChip = zone == 'Low battery';
+
+                          final chipBg = selected
+                              ? (isLowChip
+                                  ? (isDark
+                                      ? SmartHomeColors.dangerDarkFg
+                                      : SmartHomeColors.dangerLightFg)
+                                  : activeAccent)
+                              : (isDark
+                                  ? SmartHomeColors.darkCard
+                                  : SmartHomeColors.lightSurface);
+                          final chipFg = selected
+                              ? (isDark
+                                  ? const Color(0xFF0F1117)
+                                  : Colors.white)
+                              : colorScheme.onSurfaceVariant;
+
+                          return InkWell(
+                            onTap: () => setState(() => _selectedZone = zone),
+                            borderRadius: BorderRadius.circular(10),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: chipBg,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: selected
+                                      ? Colors.transparent
+                                      : borderColor,
+                                ),
+                              ),
+                              child: Center(
+                                child: Text(
+                                  zone,
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: chipFg,
+                                    fontSize: 12,
+                                    fontWeight: selected
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Devices',
+                          style: textTheme.titleSmall?.copyWith(fontSize: 14),
+                        ),
+                        Text(
+                          '${filteredLocks.length} of ${allLocks.length}',
+                          style: textTheme.bodySmall?.copyWith(
+                            fontSize: 12,
+                            color: colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ],
-
-                if (lowBatteryLocks.isNotEmpty) ...[
-                  _LowBatteryAlertStrip(lowBatteryLocks: lowBatteryLocks),
-                  const SizedBox(height: 14),
-                ],
-
-                // Zone Filter Pills
-                SizedBox(
-                  height: 40,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: zones.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 8),
-                    itemBuilder: (context, index) {
-                      final zone = zones[index];
-                      final selected = zone == effectiveZone;
-                      final activeBg = isDark
-                          ? SmartHomeColors.darkLavender
-                          : SmartHomeColors.lightMintFg;
-                      final activeFg =
-                          isDark ? const Color(0xFF140F24) : Colors.white;
-
-                      return GestureDetector(
-                        onTap: () => setState(() => _selectedZone = zone),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 9,
-                          ),
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? activeBg
-                                : (isDark
-                                    ? SmartHomeColors.darkCard
-                                    : Colors.white),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Center(
-                            child: Text(
-                              zone,
-                              style: textTheme.labelMedium?.copyWith(
-                                color: selected
-                                    ? activeFg
-                                    : colorScheme.onSurfaceVariant,
-                                fontSize: 12.5,
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                TextField(
-                  controller: _searchController,
-                  onChanged: (v) => setState(() => _searchQuery = v),
-                  decoration: InputDecoration(
-                    hintText: 'Search padlock, serial, zone, or model...',
-                    prefixIcon: const Icon(Symbols.search_rounded, size: 20),
-                    suffixIcon: _searchQuery.isNotEmpty
-                        ? IconButton(
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() => _searchQuery = '');
-                            },
-                            icon: const Icon(Symbols.close_rounded, size: 18),
-                          )
-                        : null,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(999),
-                      borderSide: BorderSide.none,
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(999),
-                      borderSide: BorderSide.none,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
-
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Smart padlocks',
-                      style: textTheme.titleLarge?.copyWith(fontSize: 18),
-                    ),
-                    Text(
-                      '${filteredLocks.length} devices',
-                      style: textTheme.labelMedium?.copyWith(
-                        color: isDark
-                            ? SmartHomeColors.darkLavender
-                            : SmartHomeColors.lightMintFg,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-              ]),
-            ),
-          ),
-
-          if (filteredLocks.isEmpty)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 8, 18, 96),
-                child: EmptyStateView(
-                  icon: Symbols.search_off_rounded,
-                  title: 'No matching padlocks',
-                  subtitle: 'Try another site zone or search keyword.',
-                  actionLabel: 'Show All Zones',
-                  onAction: () {
-                    _searchController.clear();
-                    setState(() {
-                      _searchQuery = '';
-                      _selectedZone = 'All zones';
-                    });
-                  },
+                    const SizedBox(height: 10),
+                  ]),
                 ),
               ),
-            )
-          else
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(18, 0, 18, 108),
-              sliver: SliverGrid(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: 14,
-                  crossAxisSpacing: 14,
-                  childAspectRatio: 0.84,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final lock = filteredLocks[index];
-                    return _IoTPadlockGridTile(
-                      lock: lock,
-                      isToggling: _togglingIds.contains(lock.id),
-                      cooldownSeconds: _cooldownSecondsFor(lock.id),
-                      onToggle: () => _handleToggleLock(lock),
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => LockDetailScreen(
-                              lockId: lock.id,
-                              initialLock: lock,
-                              authService: widget.authService,
-                              lockService: widget.lockService,
-                            ),
-                          ),
+
+              if (filteredLocks.isEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                    child: EmptyStateView(
+                      icon: Symbols.search_off_rounded,
+                      title: 'No matching padlocks',
+                      subtitle: 'Try another zone filter or search term.',
+                      actionLabel: 'Reset Filter',
+                      onAction: () {
+                        _searchController.clear();
+                        setState(() {
+                          _searchQuery = '';
+                          _selectedZone = 'All';
+                        });
+                      },
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  sliver: SliverGrid(
+                    gridDelegate: gridDelegate,
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) {
+                        final lock = filteredLocks[index];
+                        return _CompactPadlockTile(
+                          lock: lock,
+                          isToggling: _togglingIds.contains(lock.id),
+                          cooldownSeconds: _cooldownSecondsFor(lock.id),
+                          onToggle: () => _handleToggleLock(lock),
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => LockDetailScreen(
+                                  lockId: lock.id,
+                                  initialLock: lock,
+                                  authService: widget.authService,
+                                  lockService: widget.lockService,
+                                ),
+                              ),
+                            );
+                          },
                         );
                       },
-                    );
-                  },
-                  childCount: filteredLocks.length,
+                      childCount: filteredLocks.length,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
 }
 
-class _FleetStatusFrostedCard extends StatelessWidget {
-  const _FleetStatusFrostedCard({
+class _CompactFleetSummaryBar extends StatelessWidget {
+  const _CompactFleetSummaryBar({
     required this.total,
     required this.locked,
     required this.unlocked,
@@ -490,303 +512,81 @@ class _FleetStatusFrostedCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
     final allSecured = unlocked == 0;
 
-    final cardBg = isDark
-        ? SmartHomeColors.darkCard
-        : SmartHomeColors.lightMintSurface;
-    final iconCircleBg = isDark
-        ? SmartHomeColors.darkLavender.withValues(alpha: 0.18)
-        : Colors.white.withValues(alpha: 0.78);
-    final accentFg =
-        isDark ? SmartHomeColors.darkLavender : SmartHomeColors.lightMintFg;
-
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(24),
+        color: isDark ? SmartHomeColors.darkCard : SmartHomeColors.lightSurface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color:
+              isDark ? SmartHomeColors.darkBorder : SmartHomeColors.lightBorder,
+        ),
       ),
-      child: Column(
+      child: Row(
         children: [
-          Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: iconCircleBg,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  allSecured
-                      ? Symbols.verified_user_rounded
-                      : Symbols.lock_open_right_rounded,
-                  color: accentFg,
-                  fill: 1,
-                  size: 23,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Fleet status',
-                      style: textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 11.5,
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: allSecured
-                                ? const Color(0xFF16A34A)
-                                : const Color(0xFFF59E0B),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            allSecured
-                                ? 'All padlocks locked'
-                                : '$unlocked ${unlocked == 1 ? 'padlock' : 'padlocks'} open',
-                            style:
-                                textTheme.titleSmall?.copyWith(fontSize: 13.5),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                width: 1,
-                height: 30,
-                color: Theme.of(context)
-                    .colorScheme
-                    .outlineVariant
-                    .withValues(alpha: 0.45),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                children: [
-                  Text(
-                    '$avgBattery%',
-                    style: textTheme.titleSmall?.copyWith(fontSize: 14),
-                  ),
-                  Text(
-                    'Avg Batt',
-                    style: textTheme.bodySmall?.copyWith(
-                      fontSize: 10,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(width: 12),
-              Column(
-                children: [
-                  Text(
-                    '$locked/$total',
-                    style: textTheme.titleSmall?.copyWith(fontSize: 14),
-                  ),
-                  Text(
-                    'Locked',
-                    style: textTheme.bodySmall?.copyWith(
-                      fontSize: 10,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          if (!allSecured) ...[
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              height: 40,
-              child: FilledButton.icon(
-                onPressed: lockingAll ? null : onLockAll,
-                style: FilledButton.styleFrom(
-                  backgroundColor: isDark
-                      ? SmartHomeColors.darkLime
-                      : SmartHomeColors.lightMintFg,
-                  foregroundColor:
-                      isDark ? const Color(0xFF121212) : Colors.white,
-                ),
-                icon: lockingAll
-                    ? const SizedBox(
-                        width: 15,
-                        height: 15,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Symbols.lock_rounded, size: 17, fill: 1),
-                label: Text(
-                  lockingAll
-                      ? 'Locking Open Padlocks...'
-                      : 'Lock All $unlocked Open Padlocks',
-                  style: const TextStyle(fontSize: 12.5),
-                ),
-              ),
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: allSecured
+                  ? (isDark
+                      ? SmartHomeColors.lockedDarkFg
+                      : SmartHomeColors.lockedLightFg)
+                  : (isDark
+                      ? SmartHomeColors.unlockedDarkFg
+                      : SmartHomeColors.unlockedLightFg),
+              shape: BoxShape.circle,
             ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _WeeklySecurityChartCard extends StatelessWidget {
-  const _WeeklySecurityChartCard({
-    required this.lockedCount,
-    required this.totalCount,
-  });
-
-  final int lockedCount;
-  final int totalCount;
-
-  static const List<({String day, double height, int events, bool highlight})>
-      _bars = [
-    (day: 'Mon', height: 0.56, events: 14, highlight: false),
-    (day: 'Tue', height: 0.42, events: 10, highlight: false),
-    (day: 'Wed', height: 0.92, events: 28, highlight: true),
-    (day: 'Thu', height: 0.64, events: 17, highlight: false),
-    (day: 'Fri', height: 0.50, events: 12, highlight: false),
-    (day: 'Sat', height: 0.72, events: 21, highlight: false),
-    (day: 'Sun', height: 0.60, events: 16, highlight: false),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textTheme = Theme.of(context).textTheme;
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: isDark ? SmartHomeColors.darkCard : Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: isDark
-            ? null
-            : const [
-                BoxShadow(
-                  color: Color(0x080F172A),
-                  blurRadius: 18,
-                  offset: Offset(0, 6),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  allSecured
+                      ? 'All $total padlocks locked'
+                      : '$unlocked of $total padlocks open',
+                  style: textTheme.titleSmall?.copyWith(fontSize: 13),
+                ),
+                Text(
+                  '$locked locked · Avg battery $avgBattery%',
+                  style: textTheme.bodySmall?.copyWith(
+                    fontSize: 11.5,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Symbols.bar_chart_rounded,
-                    size: 18,
-                    color: isDark
-                        ? SmartHomeColors.darkLavender
-                        : SmartHomeColors.seedLight,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Shackle Activity',
-                    style: textTheme.titleSmall?.copyWith(fontSize: 13.5),
-                  ),
-                ],
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? SmartHomeColors.darkLime.withValues(alpha: 0.16)
-                      : SmartHomeColors.lightMintSurface,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  '118 logs · $lockedCount/$totalCount locked',
-                  style: textTheme.labelSmall?.copyWith(
-                    fontSize: 10.5,
-                    color: isDark
-                        ? SmartHomeColors.darkLime
-                        : SmartHomeColors.lightMintFg,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 76,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: _bars.map((bar) {
-                final barColor = bar.highlight
-                    ? (isDark
-                        ? SmartHomeColors.darkLime
-                        : SmartHomeColors.seedLight)
-                    : (isDark
-                        ? SmartHomeColors.darkLavender.withValues(alpha: 0.55)
-                        : SmartHomeColors.seedLight.withValues(alpha: 0.18));
-
-                return Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Container(
-                        width: 24,
-                        height: 52 * bar.height,
-                        decoration: BoxDecoration(
-                          color: barColor,
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                        child: bar.highlight
-                            ? Center(
-                                child: Text(
-                                  '${bar.events}',
-                                  style: textTheme.labelSmall?.copyWith(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: isDark
-                                        ? const Color(0xFF121212)
-                                        : Colors.white,
-                                  ),
-                                ),
-                              )
-                            : null,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        bar.day,
-                        style: textTheme.bodySmall?.copyWith(
-                          fontSize: 10,
-                          color: bar.highlight
-                              ? colorScheme.onSurface
-                              : colorScheme.onSurfaceVariant,
-                          fontWeight:
-                              bar.highlight ? FontWeight.w600 : FontWeight.w400,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
             ),
           ),
+          if (!allSecured)
+            SizedBox(
+              height: 34,
+              child: FilledButton(
+                onPressed: lockingAll ? null : onLockAll,
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  textStyle: textTheme.labelSmall?.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                child: lockingAll
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('Lock all'),
+              ),
+            ),
         ],
       ),
     );
@@ -807,40 +607,45 @@ class _LowBatteryAlertStrip extends StatelessWidget {
         isDark ? SmartHomeColors.dangerDarkFg : SmartHomeColors.dangerLightFg;
 
     final names =
-        lowBatteryLocks.map((l) => '${l.name} (${l.battery}%)').join(' · ');
+        lowBatteryLocks.map((l) => '${l.name} (${l.battery}%)').join(', ');
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: fgColor.withValues(alpha: 0.25)),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Icon(
             Symbols.battery_alert_rounded,
             color: fgColor,
             fill: 1,
-            size: 20,
+            size: 18,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 9),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Low battery (<20%) · ${lowBatteryLocks.length} ${lowBatteryLocks.length == 1 ? 'padlock' : 'padlocks'}',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  'Low battery (<20%) · ${lowBatteryLocks.length} ${lowBatteryLocks.length == 1 ? 'device' : 'devices'}',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: fgColor,
-                        fontSize: 12,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
                       ),
                 ),
+                const SizedBox(height: 1),
                 Text(
                   names,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: fgColor.withValues(alpha: 0.9),
+                        color: fgColor.withValues(alpha: 0.88),
                         fontSize: 11,
                       ),
                 ),
@@ -853,8 +658,8 @@ class _LowBatteryAlertStrip extends StatelessWidget {
   }
 }
 
-class _IoTPadlockGridTile extends StatelessWidget {
-  const _IoTPadlockGridTile({
+class _CompactPadlockTile extends StatelessWidget {
+  const _CompactPadlockTile({
     required this.lock,
     required this.isToggling,
     required this.cooldownSeconds,
@@ -886,243 +691,197 @@ class _IoTPadlockGridTile extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final isLocked = lock.isLocked;
 
-    final Color primaryText;
-    final Color secondaryText;
-    final Color iconBg;
-    final Color iconColor;
-    final Decoration decoration;
+    final Color tileBg = isLocked
+        ? (isDark
+            ? SmartHomeColors.lockedTileDarkBg
+            : SmartHomeColors.lockedTileLightBg)
+        : (isDark ? SmartHomeColors.darkCard : SmartHomeColors.lightSurface);
 
-    if (isLocked) {
-      if (isDark) {
-        primaryText = const Color(0xFF140F24);
-        secondaryText = const Color(0xFF2D234A);
-        iconBg = const Color(0xFF140F24).withValues(alpha: 0.12);
-        iconColor = const Color(0xFF140F24);
-        decoration = BoxDecoration(
-          color: SmartHomeColors.darkLavender,
-          borderRadius: BorderRadius.circular(26),
-        );
-      } else {
-        primaryText = Colors.white;
-        secondaryText = Colors.white.withValues(alpha: 0.8);
-        iconBg = Colors.white.withValues(alpha: 0.18);
-        iconColor = Colors.white;
-        decoration = BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [
-              SmartHomeColors.lightActiveTileStart,
-              SmartHomeColors.lightActiveTileEnd,
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(26),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x303D5CFF),
-              blurRadius: 18,
-              offset: Offset(0, 8),
-            ),
-          ],
-        );
-      }
-    } else {
-      primaryText = colorScheme.onSurface;
-      secondaryText = colorScheme.onSurfaceVariant;
-      iconBg = isDark
-          ? Colors.white.withValues(alpha: 0.08)
-          : SmartHomeColors.lightCanvas;
-      iconColor = isDark
-          ? SmartHomeColors.unlockedDarkFg
-          : SmartHomeColors.unlockedLightFg;
-      decoration = BoxDecoration(
-        color: isDark ? SmartHomeColors.darkCard : Colors.white,
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(
-          color: lock.isLowBattery
-              ? (isDark
-                  ? SmartHomeColors.dangerDarkFg
-                  : SmartHomeColors.dangerLightFg)
-              : (isDark
-                  ? Colors.white.withValues(alpha: 0.06)
-                  : const Color(0xFFE5EAF3)),
-          width: lock.isLowBattery ? 1.4 : 1,
-        ),
-        boxShadow: isDark
-            ? null
-            : const [
-                BoxShadow(
-                  color: Color(0x0A0F172A),
-                  blurRadius: 16,
-                  offset: Offset(0, 6),
-                ),
-              ],
-      );
-    }
+    final Color tileBorder = lock.isLowBattery
+        ? (isDark
+            ? SmartHomeColors.dangerDarkFg.withValues(alpha: 0.65)
+            : SmartHomeColors.dangerLightFg.withValues(alpha: 0.5))
+        : isLocked
+            ? (isDark
+                ? SmartHomeColors.lockedTileDarkBorder
+                : SmartHomeColors.lockedTileLightBorder)
+            : (isDark
+                ? SmartHomeColors.darkBorder
+                : SmartHomeColors.lightBorder);
+
+    final Color accentColor = isLocked
+        ? (isDark ? SmartHomeColors.seedDark : SmartHomeColors.seedLight)
+        : (isDark
+            ? SmartHomeColors.unlockedDarkFg
+            : SmartHomeColors.unlockedLightFg);
+
+    final Color iconBg = isLocked
+        ? accentColor.withValues(alpha: isDark ? 0.2 : 0.12)
+        : (isDark
+            ? SmartHomeColors.unlockedDarkBg
+            : SmartHomeColors.unlockedLightBg);
+
+    final Color toggleBg = isLocked
+        ? accentColor
+        : (isDark
+            ? Colors.white.withValues(alpha: 0.08)
+            : SmartHomeColors.lightSubtleSurface);
+    final Color toggleFg = isLocked
+        ? (isDark ? const Color(0xFF0F1117) : Colors.white)
+        : colorScheme.onSurfaceVariant;
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 240),
-      curve: Curves.easeOutCubic,
-      decoration: decoration,
+      duration: const Duration(milliseconds: 180),
+      decoration: BoxDecoration(
+        color: tileBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: tileBorder,
+          width: lock.isLowBattery ? 1.2 : 1,
+        ),
+      ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(16),
           child: Padding(
-            padding: const EdgeInsets.all(15),
+            padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
+                // Top row: icon + status label on left, compact toggle on right
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      width: 44,
-                      height: 44,
+                      width: 32,
+                      height: 32,
                       decoration: BoxDecoration(
                         color: iconBg,
-                        borderRadius: BorderRadius.circular(15),
+                        borderRadius: BorderRadius.circular(9),
                       ),
                       child: Icon(
                         _modelIcon(lock.model),
-                        color: iconColor,
+                        color: accentColor,
                         fill: isLocked ? 1 : 0,
-                        size: 22,
+                        size: 17,
                       ),
                     ),
-                    GestureDetector(
-                      onTap: (isToggling || cooldownSeconds > 0)
-                          ? null
-                          : onToggle,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        width: 34,
-                        height: 50,
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: isLocked
-                              ? (isDark
-                                  ? const Color(0xFF140F24)
-                                      .withValues(alpha: 0.22)
-                                  : Colors.white.withValues(alpha: 0.28))
-                              : (isDark
-                                  ? Colors.white.withValues(alpha: 0.1)
-                                  : const Color(0xFFE7ECF5)),
-                          borderRadius: BorderRadius.circular(999),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        isLocked ? 'Locked' : 'Open',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.labelSmall?.copyWith(
+                          color: accentColor,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
                         ),
-                        child: isToggling
-                            ? Center(
-                                child: SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: primaryText,
-                                  ),
-                                ),
-                              )
-                            : cooldownSeconds > 0
-                                ? Center(
-                                    child: Text(
-                                      '${cooldownSeconds}s',
-                                      style: textTheme.labelSmall?.copyWith(
-                                        fontSize: 9.5,
-                                        color: primaryText,
-                                      ),
+                      ),
+                    ),
+                    Material(
+                      color: cooldownSeconds > 0
+                          ? (isDark
+                              ? Colors.white.withValues(alpha: 0.08)
+                              : SmartHomeColors.lightSubtleSurface)
+                          : toggleBg,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        onTap: (isToggling || cooldownSeconds > 0)
+                            ? null
+                            : onToggle,
+                        customBorder: const CircleBorder(),
+                        child: SizedBox(
+                          width: 32,
+                          height: 32,
+                          child: Center(
+                            child: isToggling
+                                ? SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: toggleFg,
                                     ),
                                   )
-                                : Align(
-                                    alignment: isLocked
-                                        ? Alignment.topCenter
-                                        : Alignment.bottomCenter,
-                                    child: Container(
-                                      width: 24,
-                                      height: 24,
-                                      decoration: BoxDecoration(
-                                        color: isLocked
-                                            ? (isDark
-                                                ? SmartHomeColors.darkLime
-                                                : Colors.white)
-                                            : (isDark
-                                                ? Colors.white70
-                                                : Colors.white),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Icon(
+                                : cooldownSeconds > 0
+                                    ? Text(
+                                        '${cooldownSeconds}s',
+                                        style: textTheme.labelSmall?.copyWith(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                      )
+                                    : Icon(
                                         isLocked
                                             ? Symbols.lock_rounded
                                             : Symbols.lock_open_right_rounded,
-                                        size: 13,
+                                        size: 16,
                                         fill: isLocked ? 1 : 0,
-                                        color: isLocked
-                                            ? (isDark
-                                                ? const Color(0xFF140F24)
-                                                : SmartHomeColors.seedLight)
-                                            : SmartHomeColors.unlockedLightFg,
+                                        color: toggleFg,
                                       ),
-                                    ),
-                                  ),
+                          ),
+                        ),
                       ),
                     ),
                   ],
                 ),
-                const Spacer(),
-                Text(
-                  lock.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleSmall?.copyWith(
-                    color: primaryText,
-                    fontSize: 14.5,
-                  ),
+
+                // Middle: name + model/zone
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      lock.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleSmall?.copyWith(
+                        fontSize: 13.5,
+                        height: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      '${lock.model.shortName} · ${lock.zone}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  '${lock.model.shortName} · ${lock.zone}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodySmall?.copyWith(
-                    color: secondaryText,
-                    fontSize: 11,
-                  ),
-                ),
-                const SizedBox(height: 10),
+
+                // Footer: serial + battery pill (red < 20%)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      isLocked ? 'LOCKED' : 'OPEN',
-                      style: textTheme.labelSmall?.copyWith(
-                        color: isLocked
-                            ? primaryText
-                            : (isDark
-                                ? SmartHomeColors.unlockedDarkFg
-                                : SmartHomeColors.unlockedLightFg),
+                      lock.serial,
+                      style: textTheme.bodySmall?.copyWith(
                         fontSize: 10.5,
-                        letterSpacing: 0.5,
-                        fontWeight: FontWeight.w700,
+                        color: colorScheme.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 3,
+                        horizontal: 6,
+                        vertical: 2,
                       ),
                       decoration: BoxDecoration(
                         color: lock.isLowBattery
-                            ? const Color(0xFFEF4444)
-                            : (isLocked
-                                ? (isDark
-                                    ? const Color(0xFF140F24)
-                                        .withValues(alpha: 0.16)
-                                    : Colors.white.withValues(alpha: 0.22))
-                                : (isDark
-                                    ? Colors.white.withValues(alpha: 0.08)
-                                    : SmartHomeColors.lightCanvas)),
-                        borderRadius: BorderRadius.circular(999),
+                            ? (isDark
+                                ? SmartHomeColors.dangerDarkBg
+                                : SmartHomeColors.dangerLightBg)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(6),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -1131,21 +890,27 @@ class _IoTPadlockGridTile extends StatelessWidget {
                             lock.isLowBattery
                                 ? Symbols.battery_alert_rounded
                                 : Symbols.battery_5_bar_rounded,
-                            size: 12,
+                            size: 13,
                             fill: lock.isLowBattery ? 1 : 0,
                             color: lock.isLowBattery
-                                ? Colors.white
-                                : primaryText,
+                                ? (isDark
+                                    ? SmartHomeColors.dangerDarkFg
+                                    : SmartHomeColors.dangerLightFg)
+                                : colorScheme.onSurfaceVariant,
                           ),
                           const SizedBox(width: 2),
                           Text(
                             '${lock.battery}%',
                             style: textTheme.labelSmall?.copyWith(
-                              fontSize: 10.5,
+                              fontSize: 11,
+                              fontWeight: lock.isLowBattery
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
                               color: lock.isLowBattery
-                                  ? Colors.white
-                                  : primaryText,
-                              fontWeight: FontWeight.w700,
+                                  ? (isDark
+                                      ? SmartHomeColors.dangerDarkFg
+                                      : SmartHomeColors.dangerLightFg)
+                                  : colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ],

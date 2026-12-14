@@ -76,43 +76,54 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     final textTheme = Theme.of(context).textTheme;
 
     final userEmail = widget.authService.currentUser?.email ?? 'Operator';
+    final borderColor =
+        isDark ? SmartHomeColors.darkBorder : SmartHomeColors.lightBorder;
 
     return Scaffold(
-      extendBody: true,
       appBar: AppBar(
-        toolbarHeight: 68,
-        titleSpacing: 18,
+        toolbarHeight: 60,
+        titleSpacing: 16,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: borderColor),
+        ),
         title: Row(
           children: [
             Container(
-              width: 36,
-              height: 36,
+              width: 34,
+              height: 34,
               decoration: BoxDecoration(
                 color: isDark
-                    ? SmartHomeColors.darkLavender.withValues(alpha: 0.2)
-                    : SmartHomeColors.lightMintSurface,
-                borderRadius: BorderRadius.circular(12),
+                    ? SmartHomeColors.lockedTileDarkBg
+                    : SmartHomeColors.lockedTileLightBg,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: isDark
+                      ? SmartHomeColors.lockedTileDarkBorder
+                      : SmartHomeColors.lockedTileLightBorder,
+                ),
               ),
               child: Icon(
-                Symbols.shield_lock_rounded,
-                size: 20,
+                Symbols.lock_rounded,
+                size: 18,
                 fill: 1,
                 color: isDark
-                    ? SmartHomeColors.darkLavender
-                    : SmartHomeColors.lightMintFg,
+                    ? SmartHomeColors.seedDark
+                    : SmartHomeColors.seedLight,
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     _selectedIndex == 0
-                        ? 'Padlock Fleet'
+                        ? 'Padlocks'
                         : _selectedIndex == 1
-                            ? 'Auto-Pair Radar'
-                            : 'Security Scenes',
+                            ? 'Pair Device'
+                            : 'Scenes',
                     style: textTheme.titleMedium?.copyWith(fontSize: 15.5),
                   ),
                   Text(
@@ -132,22 +143,20 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           ],
         ),
         actions: [
-          _CircleHeaderButton(
+          IconButton(
             tooltip: isDark ? 'Light mode' : 'Dark mode',
-            icon: isDark
-                ? Symbols.light_mode_rounded
-                : Symbols.dark_mode_rounded,
-            onTap: () => widget.themeController.toggle(brightness),
-          ),
-          const SizedBox(width: 8),
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: _CircleHeaderButton(
-              tooltip: 'Sign out',
-              icon: Symbols.logout_rounded,
-              onTap: () => widget.authService.signOut(),
+            onPressed: () => widget.themeController.toggle(brightness),
+            icon: Icon(
+              isDark ? Symbols.light_mode_rounded : Symbols.dark_mode_rounded,
+              size: 20,
             ),
           ),
+          IconButton(
+            tooltip: 'Sign out',
+            onPressed: () => widget.authService.signOut(),
+            icon: const Icon(Symbols.logout_rounded, size: 20),
+          ),
+          const SizedBox(width: 6),
         ],
       ),
       body: StreamBuilder<LockSnapshotData>(
@@ -178,192 +187,30 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           );
         },
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-          child: Container(
-            height: 66,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1D1830) : Colors.white,
-              borderRadius: BorderRadius.circular(999),
-              boxShadow: [
-                BoxShadow(
-                  color: isDark
-                      ? Colors.black.withValues(alpha: 0.45)
-                      : const Color(0x180F172A),
-                  blurRadius: 24,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _FloatingNavItem(
-                  icon: Symbols.lock_rounded,
-                  label: 'Padlocks',
-                  selected: _selectedIndex == 0,
-                  onTap: () => _goToTab(0),
-                ),
-                GestureDetector(
-                  onTap: () => _goToTab(1),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 11,
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: isDark
-                          ? null
-                          : const LinearGradient(
-                              colors: [
-                                SmartHomeColors.lightActiveTileStart,
-                                SmartHomeColors.lightActiveTileEnd,
-                              ],
-                            ),
-                      color: isDark
-                          ? (_selectedIndex == 1
-                              ? SmartHomeColors.darkLime
-                              : SmartHomeColors.darkLavender)
-                          : null,
-                      borderRadius: BorderRadius.circular(999),
-                      boxShadow: [
-                        BoxShadow(
-                          color: (isDark
-                                  ? SmartHomeColors.darkLavender
-                                  : SmartHomeColors.seedLight)
-                              .withValues(alpha: 0.35),
-                          blurRadius: 14,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Symbols.radar_rounded,
-                          size: 20,
-                          color: isDark
-                              ? const Color(0xFF140F24)
-                              : Colors.white,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Pair',
-                          style: textTheme.labelMedium?.copyWith(
-                            color: isDark
-                                ? const Color(0xFF140F24)
-                                : Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                _FloatingNavItem(
-                  icon: Symbols.auto_awesome_rounded,
-                  label: 'Scenes',
-                  selected: _selectedIndex == 2,
-                  onTap: () => _goToTab(2),
-                ),
-              ],
-            ),
-          ),
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: borderColor)),
         ),
-      ),
-    );
-  }
-}
-
-class _CircleHeaderButton extends StatelessWidget {
-  const _CircleHeaderButton({
-    required this.tooltip,
-    required this.icon,
-    required this.onTap,
-  });
-
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: isDark ? SmartHomeColors.darkCard : Colors.white,
-            shape: BoxShape.circle,
-            boxShadow: isDark
-                ? null
-                : const [
-                    BoxShadow(
-                      color: Color(0x0D0F172A),
-                      blurRadius: 10,
-                      offset: Offset(0, 3),
-                    ),
-                  ],
-          ),
-          child: Icon(icon, size: 19),
-        ),
-      ),
-    );
-  }
-}
-
-class _FloatingNavItem extends StatelessWidget {
-  const _FloatingNavItem({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeColor =
-        isDark ? SmartHomeColors.darkLavender : SmartHomeColors.seedLight;
-    final inactiveColor = Theme.of(context).colorScheme.onSurfaceVariant;
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(999),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 22,
-              fill: selected ? 1 : 0,
-              color: selected ? activeColor : inactiveColor,
+        child: NavigationBar(
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: _goToTab,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Symbols.lock_rounded),
+              selectedIcon: Icon(Symbols.lock_rounded, fill: 1),
+              label: 'Padlocks',
             ),
-            if (selected) ...[
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: activeColor,
-                      fontSize: 12.5,
-                    ),
-              ),
-            ],
+            NavigationDestination(
+              icon: Icon(Symbols.bluetooth_searching_rounded),
+              selectedIcon: Icon(Symbols.bluetooth_searching_rounded, fill: 1),
+              label: 'Pair',
+            ),
+            NavigationDestination(
+              icon: Icon(Symbols.tune_rounded),
+              selectedIcon: Icon(Symbols.tune_rounded, fill: 1),
+              label: 'Scenes',
+            ),
           ],
         ),
       ),
