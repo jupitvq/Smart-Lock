@@ -1,36 +1,50 @@
 # Lock Manager — Smart Padlock Control App
 
-A full-stack **Lock Manager** application for smart padlocks built with **Firebase Authentication + Cloud Firestore** (free **Spark** plan, no Cloud Functions), a **React + Vite** web app, and a **Flutter (FlutterFire)** mobile app.
+A full-stack **Lock Manager** application for smart padlocks built with **Firebase Authentication + Cloud Firestore** (free **Spark** plan, no Cloud Functions), a **React + Vite + Park UI** web console, and a **Flutter (FlutterFire + Material 3)** mobile app.
 
 ---
 
 ## Features Implemented
 
-### Firebase Backend
-- **Email & Password Authentication** via Firebase Auth.
+### Firebase Backend (`firestore.rules`, `scripts/`)
+- **Email & Password Authentication** via Firebase Auth (sign-in, profile display name update, and password change).
 - **Strict Firestore Security Rules** ([firestore.rules](firestore.rules)):
   - Only signed-in users can read and write.
   - `status` must be `"locked"` or `"unlocked"`.
   - `battery` must be a number between `0` and `100`.
   - `serial` must match `^LK[0-9]{6}$` (e.g., `LK000123`).
-  - Activities validate `action`, enforce `by == request.auth.uid`, and prevent editing or deleting audit entries.
-- **Atomic Batched Writes**: locking or unlocking updates `locks/{lockId}` and inserts an audit log in `locks/{lockId}/activities/{activityId}` in a single Firestore batch.
-- **Seed Script** ([scripts/seed.mjs](scripts/seed.mjs)): idempotently seeds **8 smart padlocks across 6 hardware models** (including 3 padlocks under 20% battery: `14%`, `8%`, and `17%`), initial activity logs, and 1 test user (`test@example.com` / `password`). Supports `--reset` via `npm run seed:reset`.
+  - `activities` enforce `action`, `by == request.auth.uid`, and immutability (`update`, `delete` denied).
+  - Top-level catch-all denies any path outside `locks/{lockId}` and `locks/{lockId}/activities/{activityId}`.
+- **Atomic Batched Writes**: every manual lock/unlock and automated lock/unlock updates `locks/{lockId}` and inserts an immutable audit entry in `locks/{lockId}/activities/{activityId}` in a single Firestore batch.
+- **Seed Scripts**:
+  - Local Emulator: [scripts/seed.mjs](scripts/seed.mjs) (`npm run seed` / `npm run seed:reset`).
+  - Live Firebase Spark Project: [scripts/seed-live.mjs](scripts/seed-live.mjs) (`npm run seed:live` — uses the Client SDK under `test@example.com` / `password`, requiring no service account key).
+  - Seeds **8 smart padlocks across 6 hardware models** (3 under 20% battery: `14%`, `8%`, `17%`), varied signal strengths, multi-day activity histories, shared access users, and scheduled/IF-THEN automation rules.
 
 ### Web App (`web/`)
 - Built with **Park UI** (`@ark-ui/react` + **Panda CSS**) and **Lucide** icons (`lucide-react`).
-- Login page with email/password validation, friendly error mapping, and an emulator autofill helper.
-- Real-time Lock List with search by **name, serial, site zone, or hardware model**, status filter segments, status badges, battery indicators (**red under 20%**), action cooldowns, Park UI toast notifications, and a low-battery warning banner.
-- **Factory-New Auto-Pairing Radar (BLE / Matter)** & **Manual Add Lock** modal with inline validation errors and **6 smart padlock models** (`AirShackle UWB Pro`, `TapLock Bio Pro`, `CargoLock Fleet Pro`, `Helios Solar Padlock`, `Titan Boron Vault`, `LockCore Mini`) — pairing out-of-the-box products (`Unassigned` zone) with distinct model capabilities while keeping battery monitoring across all models.
-- Lock Detail page with **model-adaptive padlock controls** (Auto-Relock timer, UWB proximity, Biometric Touch ID, Guest/Courier OTP PIN, NFC tap, Dual-Auth shield, Cargo shock sensor, Solar trickle boost, Tamper siren, Acoustic finder), **Device Configuration & OTA Firmware Update** (rename padlock, assign site zone, 4-stage OTA firmware flash with `≥20%` battery guard, hardware self-test, battery recharge simulation, unpair confirmation), Park UI **Toast notifications**, **action cooldowns**, and the **10 most recent activities** in real time.
-- **Bonus**: real-time cross-client updates (`onSnapshot`) and persisted **Dark Mode** toggle.
+- **Padlocks Dashboard**: real-time fleet overview (`onSnapshot`), search by name/serial/zone/model, status/low-battery/firmware filters, varied signal strength badges, red low-battery indicators (`< 20%`), concise firmware update notices (`Firmware vX.X.X available`), double-click prevention + actuator cooldowns, Park UI Toast notifications, and **Factory-New Auto-Pair Radar + Manual Add Lock** modal with inline validation.
+- **Padlock Detail Page**:
+  - Inline security alert banners (`Wrong PIN`, `Tamper Alert`, `Offline`) with 1-click **Clear / Dismiss / Reconnect**.
+  - **Model-Adaptive Smart Controls** across 6 smart padlock models (`AirShackle UWB Pro`, `TapLock Bio Pro`, `CargoLock Fleet Pro`, `Helios Solar Padlock`, `Titan Boron Vault`, `LockCore Mini`).
+  - **Hardware Component Health** per model (Battery Cell Health capacity/voltage/cycles, Shackle Solenoid, UWB chip, Touch ID, NFC coil, 3-Axis Shock Sensor, LTE-M, GPS, Solar Trickle Strip, IP68 Moisture, Boron Shackle, 110 dB Siren, LoRaWAN, BLE 5.3).
+  - **Shared Access**: grant Admin / Operator / Guest access with expiration (`24 hours`, `7 days`, `30 days`, `Permanent`), copy invite, and revoke — synced via Firestore.
+  - **Device Configuration & OTA Firmware**: rename padlock, assign site zone, 4-stage OTA firmware update (`≥20%` battery guard), hardware self-test, smooth step-by-step battery recharge simulation, and unpair.
+  - **Comprehensive Recent Activity & Audit Log**: summary stats, search, action/trigger/time filters, **Park UI `DatePicker` Calendar** (single date or range + green activity dots on dates with events), 6 sort modes (Newest, Oldest, Locked first, Unlocked first, Method A–Z, Actor A–Z), and **Export CSV**.
+- **Automations & Schedules Hub (`/automations`)**: create recurring Auto-Lock/Auto-Unlock schedules or conditional **IF X WHEN Y THEN Z** rules (including overnight time windows like `22:00–06:00`), 1-click preset templates, Live Auto-Runner, Evaluate Matching, and Run Now.
+- **Notifications (`/alerts`) & Account Settings (`/account`)**: security/offline/battery/system alerts with **Unread** filter, **Mark as Read / Unread**, **Mark All Read**, unread-only tab badge, plus display name, password update, theme toggle, and alert category preferences.
+- **Dark Mode**: persisted light/dark mode switch across all pages.
 
 ### Mobile App (`mobile/`)
-- Clean Android Material 3 interface using **Poppins** typography (`google_fonts`) and **Material Symbols** Android icons (`material_symbols_icons`).
-- Docked Material 3 `NavigationBar` with 3 balanced tabs: **Padlocks** (compact responsive grid + fleet summary bar + zone/low-battery filters + quick atomic toggle), **Pair** (factory-new BLE/Matter/UWB padlock radar scanner + manual registration by model), and **Scenes** (one-tap automations: Site Lockdown, After-Hours Guard, Rotate Guest PINs).
-- Lock Detail screen with radial battery/status dial, circular cooldown progress ring, **model-adaptive padlock controls**, **Device & Firmware settings** (rename & site zone sheet, 4-stage OTA firmware update sheet with `≥20%` battery guard, hardware self-test, battery recharge simulation, unpair padlock), and the **10 most recent activities**.
-- Dedicated **Loading**, **Empty**, and **Error** (including offline / no internet + Retry) states across screens.
-- **Bonus**: real-time updates (`.snapshots()`), Flutter Web preview support, and **Dark Mode** toggle.
+- Clean **Android Material 3** interface (`package:material_ui/material_ui.dart`) using **Poppins** typography (`google_fonts`) and **Material Symbols Rounded** (`material_symbols_icons`).
+- Clean 4-tab docked Material 3 `NavigationBar`:
+  1. **Padlocks**: compact responsive padlock grid, fleet summary bar, zone/low-battery/firmware filters, quick atomic toggle with cooldown, and real-time sync.
+  2. **Notifications**: unread-only badge count, `Unread` filter, `Mark all read`, per-item read toggle, live incident simulator, and 1-tap `Clear` / `Dismiss` / `Reconnect`.
+  3. **Pair**: factory-new BLE/Matter/UWB padlock auto-pair radar + manual Add Lock by model.
+  4. **Automations**: `Schedules & IF-THEN` rule hub (Material 3 bottom sheet rule builder with time pickers & live formula preview + Run Matching) and `Quick Scenes` (Site Lockdown, After-Hours Guard, Rotate Courier PINs, Fleet Telemetry).
+- **Lock Detail Screen**: inline `Wrong PIN` / `Tamper` / `Offline` clear banners, radial status & battery dial with single circular cooldown ring, model-adaptive controls, **Hardware Health & Shared Access**, **Per-Padlock Schedules & Automations**, **Device & OTA Firmware** (with smooth simulated charging), and **Comprehensive Recent Activity** with **Material 3 Calendar (`showDateRangePicker`)**, multi-chip filters, search, and 6 sort modes.
+- **Account Settings**: profile display name, password update, Dark Mode toggle, and alert preferences.
+- Dedicated **Loading**, **Empty**, and **Error** (offline / no internet + Retry) states throughout.
 
 ---
 
@@ -38,133 +52,133 @@ A full-stack **Lock Manager** application for smart padlocks built with **Fireba
 
 ```text
 Smart-Lock/
-├── firebase.json              # Firebase Emulator Suite + Hosting config
-├── .firebaserc                # Default local demo project (demo-smart-lock)
-├── firestore.rules            # Firestore security rules
-├── firestore.indexes.json     # Firestore index configuration
-├── package.json               # Root scripts & Firebase tooling
+├── .github/workflows/
+│   └── release-apk.yml          # Builds Android Release APK & publishes GitHub Release
+├── firebase.json                # Firebase Emulator Suite + Hosting config
+├── .firebaserc                  # Active Firebase project alias
+├── firestore.rules              # Firestore security rules
+├── firestore.indexes.json       # Firestore index configuration
+├── package.json                 # Root scripts & Firebase tooling
 ├── scripts/
-│   └── seed.mjs               # Seed / reset 8 smart padlocks + test@example.com / password
+│   ├── seed.mjs                 # Seed / reset local Firebase Emulator
+│   └── seed-live.mjs            # Seed live Firebase Spark project via Client SDK
 ├── tests/
 │   └── firestore.rules.test.mjs # Automated Firestore rules unit tests
-├── web/                       # React + Vite + TypeScript + Park UI (Panda CSS) + Lucide + Firebase JS SDK
-└── mobile/                    # Flutter + FlutterFire + Poppins + Material Symbols (Android Smart Home UI)
+├── web/                         # React + Vite + TypeScript + Park UI (Panda CSS) + Lucide
+└── mobile/                      # Flutter + FlutterFire + Material 3 + Poppins + Material Symbols
 ```
 
 ---
 
-## How to Run Locally
+## How to Run Locally (Firebase Emulator Suite)
 
 ### Prerequisites
 - **Node.js** 20+ and **npm**
 - **Java JDK 21** (required by the Firebase Firestore Emulator)
-- **Flutter SDK** 3.x (with Android Emulator / iOS Simulator / physical device)
+- **Flutter SDK** 3.x
 
 ### 1. Install Dependencies
 ```bash
-# Root Firebase tools + Web app dependencies
 npm run install:all
-
-# Flutter mobile app dependencies
-cd mobile
-flutter pub get
-cd ..
+cd mobile && flutter pub get && cd ..
 ```
 
 ### 2. Start the Firebase Emulator Suite
-Open Terminal 1 in the repository root:
 ```bash
 npm run emulators
 ```
-This starts:
-- **Auth Emulator**: `http://127.0.0.1:9099`
-- **Firestore Emulator**: `http://127.0.0.1:8080`
-- **Emulator UI**: `http://127.0.0.1:4000`
+- Auth Emulator: `http://127.0.0.1:9099`
+- Firestore Emulator: `http://127.0.0.1:8080`
+- Emulator UI: `http://127.0.0.1:4000`
 
-> Note: Emulators bind to `0.0.0.0` so Android Emulators (`10.0.2.2`) and devices on your local network can connect seamlessly.
-
-### 3. Run the Seed Script
-Open Terminal 2 in the repository root (while emulators are running):
+### 3. Seed Sample Data
 ```bash
-# Seed or reset & re-seed with 8 varied smart locks across 6 hardware models
 npm run seed:reset
 ```
-This creates:
-- User: `test@example.com` / `password`
-- 8 smart padlocks across 6 padlock models (`AirShackle UWB Pro`, `TapLock Bio Pro`, `CargoLock Fleet Pro`, `Helios Solar Padlock`, `Titan Boron Vault`, `LockCore Mini`) — including 3 padlocks under 20% battery (`14%`, `8%`, `17%`).
+Login credentials: `test@example.com` / `password`
 
 ### 4. Run the Web App
-Open Terminal 3 in the repository root:
 ```bash
 npm run dev:web
 ```
-Open `http://localhost:5173` and sign in with `test@example.com` / `password`.
+Open `http://localhost:5173`.
 
 ### 5. Run the Mobile App (Flutter)
-Open Terminal 4:
 ```bash
 cd mobile
 flutter run
 ```
-- **Android Emulator**: automatically connects to `10.0.2.2` for Auth (`9099`) and Firestore (`8080`).
-- **iOS Simulator / Desktop / Web**: automatically connects to `127.0.0.1`.
-- **Browser Preview (without Android Emulator)**:
-  ```bash
-  cd mobile
-  flutter build web --pwa-strategy=none
-  npx serve build/web -l 8085
-  ```
-  Then open `http://localhost:8085`.
-- **Physical Device on LAN**: pass your computer's local IP:
-  ```bash
-  flutter run --dart-define=EMULATOR_HOST=192.168.1.50
-  ```
-- **Live Firebase Spark Project**: configure `web/.env.local` with `VITE_USE_EMULATOR=false` + your Firebase Web keys, run `flutterfire configure` inside `mobile/`, and run Flutter with `--dart-define=USE_EMULATOR=false`.
-
-### 6. Run Tests & Verification
+**Browser Preview (without Android Emulator):**
 ```bash
-# Firestore security rules tests (runs automatically inside Firestore Emulator)
-npm run test:rules
-
-# Web production typecheck + build
-npm run build:web
-
-# Flutter static analysis & unit/widget tests
 cd mobile
-flutter analyze
-flutter test
+flutter build web --pwa-strategy=none
+npx serve build/web -l 8085
 ```
+Open `http://localhost:8085`.
+
+### 6. Run Verification & Tests
+```bash
+npm run test:rules
+npm run build:web
+cd mobile && flutter analyze && flutter test
+```
+
+---
+
+## Deploying to Live Firebase (Spark Plan) & GitHub Release APK
+
+### 1. Sign in & Select Your Firebase Spark Project
+```bash
+npx firebase login
+npx firebase use <your-firebase-project-id>
+```
+Ensure **Authentication (Email/Password)** and **Cloud Firestore** are enabled in the Firebase Console (Spark free plan).
+
+### 2. Configure Production Keys
+- Create `web/.env.production.local` with `VITE_USE_EMULATOR=false` and your Firebase Web App credentials (`VITE_FIREBASE_*`).
+- Update `mobile/lib/firebase_options.dart` with your project's Web & Android Firebase options (or run `flutterfire configure`).
+
+### 3. Deploy Firestore Rules + Web App to Firebase Hosting & Seed
+```bash
+npm run deploy:firebase
+npm run seed:live
+```
+
+### 4. Build & Share Android Release APK via GitHub Release
+Push a version tag (or run the **Build & Release Android APK** workflow manually in GitHub Actions):
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+GitHub Actions compiles `smart-lock-manager.apk` (`flutter build apk --release --dart-define=USE_EMULATOR=false`) and attaches it automatically to the **GitHub Release**.
 
 ---
 
 ## Main Design Decisions
 
-1. **Spark-Plan-Only Serverless Architecture**: Both clients talk directly to Firebase Auth and Cloud Firestore with zero backend server or Cloud Functions required, keeping hosting and usage within Firebase's free Spark tier.
-2. **Atomic Batched Writes for State + Audit Consistency**: Every lock/unlock operation executes a single Firestore `writeBatch` (`lock` update + `activity` creation). This guarantees that a lock's status can never change without a corresponding activity log entry.
-3. **Defense-in-Depth Validation & Extensible Security Rules**:
-   - The web "Add Lock" form validates all fields inline before submission.
-   - Firestore Security Rules independently enforce authentication, allowed `status` values, numeric `battery` range (`0–100`), `^LK[0-9]{6}$` serial formatting, and immutable `activities` with `by == request.auth.uid`.
-   - Rules check required fields via `hasAll` rather than `hasOnly` so future features (e.g., lock location, notes, tags) can be added cleanly without breaking backward compatibility.
-4. **Double-Click / Double-Tap Prevention**: Both Web and Mobile maintain per-lock in-flight tracking (`useRef` + React state on Web; `_togglingIds` / `_isToggling` state on Mobile) alongside disabled loading buttons, eliminating duplicate batched writes on rapid taps.
-5. **Realtime Sync & Resilient Offline Handling**: Using Firestore snapshots (`onSnapshot` / `.snapshots()`) gives instant cross-device updates (lock on Web → Mobile updates immediately). On Mobile, `includeMetadataChanges: true` plus write timeouts and retryable error states ensure users get clear feedback when offline or unreachable.
-6. **Zero-Friction Local Setup (`demo-smart-lock`)**: Using Firebase's `demo-` project ID convention lets the Emulator Suite, seed script, web app, and mobile app run immediately with no external cloud login required.
+1. **Spark-Plan-Only Serverless Architecture**: Both Web and Mobile communicate directly with Firebase Auth and Cloud Firestore with zero Cloud Functions or custom backend servers, staying 100% within Firebase's free Spark tier.
+2. **Atomic Batched Writes for State + Audit Consistency**: Every manual and automated lock/unlock executes in a single Firestore `writeBatch` (`locks/{lockId}` update + `locks/{lockId}/activities/{activityId}` create), guaranteeing state changes and audit logs never drift.
+3. **Extensible, Defense-in-Depth Firestore Rules**: `firestore.rules` validates required fields via `hasAll` (preserving strict schema enforcement on `name`, `serial`, `status`, `battery`, `updatedAt`, `action`, `by == request.auth.uid`, and immutable activities) while allowing additive fields (`model`, `zone`, `firmware`, `signalStrength`, `online`, `failedAttempts`, `tamperAlert`, `sharedUsers`, `automations`, and rich activity telemetry) without extra collections.
+4. **Double-Click / Double-Tap Prevention & Cooldowns**: In-flight refs/sets plus actuator cooldown rings prevent duplicate batched writes on rapid taps.
+5. **Cross-Client Real-Time Sync & Offline Resilience**: Both Web (`onSnapshot`) and Mobile (`.snapshots()`) stay instantly synchronized; offline padlocks block remote toggles/OTA cleanly until reconnected, and Flutter Web forces long-polling against the local HTTP/1.1 emulator so concurrent tabs never hit browser socket stalls.
+6. **Client-Side Automation Engine**: Schedules and `IF X WHEN Y THEN Z` rules are persisted on each padlock document and evaluated client-side (supporting overnight windows and manual test runs), delivering automation capabilities without requiring paid Cloud Functions.
 
 ---
 
 ## What I Would Improve With More Time
 
-- **Role-Based Access Control (RBAC) & Lock Ownership**: Add per-organization or per-user lock scoping and roles (Admin vs. Operator vs. Viewer) via custom claims or a `users/{uid}` profile document.
-- **Unique Serial Enforcement**: Prevent duplicate serial numbers at the database level using a `serials/{serial}` reservation document written inside a Firestore transaction when creating a lock.
-- **Actor Identity & Paginated Activity History**: Store or resolve user display names/emails alongside `uid`, and add cursor-based pagination (`startAfterDocument`) to inspect history beyond the latest 10 events.
-- **Proactive Low-Battery Alerts**: Add battery trend tracking, push/local notifications when a lock drops under 20%, and dedicated filter chips (`All`, `Locked`, `Unlocked`, `Low Battery`).
-- **Automated E2E & CI/CD Pipeline**: Add Playwright tests for Web, Flutter integration tests, and GitHub Actions workflows to run tests, deploy Web to Firebase Hosting, and attach signed release APKs to GitHub Releases.
+- **Server-Side Scheduled Execution & Push Notifications**: Move time-based automation triggers and FCM push notifications to a scheduled backend worker when upgrading beyond Spark.
+- **Database-Level Unique Serials & RBAC**: Enforce unique `serial` numbers via a transactional `serials/{serial}` index and enforce `sharedUsers` roles (`admin` / `operator` / `guest`) directly inside Firestore Security Rules.
+- **True Cursor Pagination**: Add Firestore `startAfterDocument` pagination for audit histories exceeding 50 events.
+- **End-to-End Automated Tests**: Add Playwright E2E tests for the Web Console and Flutter integration tests covering real-time cross-client lock sync.
 
 ---
 
 ## How AI Tools Were Used
 
-An AI coding assistant (**Antigravity**) was used throughout the session to:
-- Inspect the local environment (Node, Java, Flutter) and scaffold the monorepo layout (`firebase.json`, `web/`, and `mobile/`).
-- Draft and verify Firestore Security Rules (`firestore.rules`) along with an automated `@firebase/rules-unit-testing` suite (`tests/firestore.rules.test.mjs`) to prove every rule constraint passes against the real emulator.
-- Implement the React + Vite + Tailwind web application and Flutter + FlutterFire mobile application with real-time updates, batched writes, form validation, offline/error states, and dark mode.
-- Run builds, static analysis (`tsc`, `vite build`, `flutter analyze`), and automated test suites to verify everything compiles and passes cleanly.
+An AI coding assistant (**Antigravity**) was used iteratively throughout the session to:
+- Inspect the local toolchain (Node, Java, Flutter) and scaffold the Firebase + React/Vite + Flutter monorepo.
+- Author and verify `firestore.rules` alongside automated `@firebase/rules-unit-testing` tests (`tests/firestore.rules.test.mjs`).
+- Build the Web UI using **Park UI** (`@ark-ui/react` + Panda CSS) and **Lucide** icons, including the `DatePicker` calendar, activity sorting/export, and automation builder.
+- Design and refine the Flutter **Material 3** mobile UI (`material_ui`, Poppins, Material Symbols), debug Flutter Web emulator auth bootstrap behavior, and maintain unit/widget test coverage (`flutter analyze`, `flutter test`).
+- Set up the live seed script (`scripts/seed-live.mjs`) and GitHub Actions Android Release APK workflow (`.github/workflows/release-apk.yml`).

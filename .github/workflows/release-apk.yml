@@ -1,0 +1,72 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Analyze & run unit tests
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Build Android Release APK (Live Firebase)
+        run: flutter build apk --release --dart-define=USE_EMULATOR=false
+
+      - name: Rename release APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/smart-lock-manager.apk
+
+      - name: Upload APK build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: smart-lock-manager-apk
+          path: mobile/build/app/outputs/flutter-apk/smart-lock-manager.apk
+
+      - name: Publish GitHub Release with APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          name: Smart Lock Manager ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          body: |
+            ## Smart Lock Manager — Android Release APK
+
+            - Connects to live Firebase Auth & Cloud Firestore (free Spark plan)
+            - Demo credentials: `test@example.com` / `password`
+            - Real-time sync with the Firebase Hosting Web Console
+          files: |
+            mobile/build/app/outputs/flutter-apk/smart-lock-manager.apk
