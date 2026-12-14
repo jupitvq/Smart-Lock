@@ -1,3 +1,4 @@
+import { datePicker } from "./date-picker";
 import { toast } from "./toast";
 import { segmentGroup } from "./segment-group";
 import { slider } from "./slider";
@@ -39,6 +40,7 @@ export const recipes = {
 export const slotRecipes = {
   alert,
   card,
+  datePicker,
   dialog,
   field,
   inputGroup,

@@ -28,6 +28,7 @@ export default defineConfig({
   staticCss: {
     recipes: {
       toast: ['*'],
+      datePicker: ['*'],
     },
   },
 

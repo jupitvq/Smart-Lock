@@ -116,6 +116,20 @@ class LockActivity {
   }
 }
 
+List<LockActivity> filterActivitiesByDateRange(
+  List<LockActivity> items,
+  DateTime startDate,
+  DateTime endDate,
+) {
+  final start = DateTime(startDate.year, startDate.month, startDate.day);
+  final end = DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59, 999);
+  return items.where((item) {
+    final t = item.createdAt;
+    if (t == null) return false;
+    return !t.isBefore(start) && !t.isAfter(end);
+  }).toList();
+}
+
 List<LockActivity> sortActivities(
   List<LockActivity> items,
   ActivitySortOrder order, {

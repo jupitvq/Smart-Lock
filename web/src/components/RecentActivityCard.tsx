@@ -1,10 +1,15 @@
 import { useMemo, useState } from 'react';
+import { Portal } from '@ark-ui/react/portal';
+import { parseDate, type DateValue } from '@ark-ui/react/date-picker';
 import {
   Activity,
   AlertCircle,
   ArrowUpDown,
   Battery,
+  Calendar,
   CalendarClock,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Fingerprint,
   Hand,
@@ -26,6 +31,7 @@ import {
   Button,
   Card,
   Code,
+  DatePicker,
   Icon,
   IconButton,
   Input,
@@ -105,6 +111,24 @@ interface RecentActivityCardProps {
   currentUserId?: string;
 }
 
+function toIsoDayKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function dateValueToLocalDate(dv: DateValue): Date {
+  return new Date(dv.year, dv.month - 1, dv.day);
+}
+
+function formatDateValueShort(dv: DateValue): string {
+  return dateValueToLocalDate(dv).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
 export function RecentActivityCard({
   lockName,
   lockSerial,
@@ -117,8 +141,55 @@ export function RecentActivityCard({
   const [actionFilter, setActionFilter] = useState<ActionFilter>('all');
   const [methodFilter, setMethodFilter] = useState<MethodFilter>('all');
   const [timeRange, setTimeRange] = useState<TimeRangeFilter>('all');
+  const [calendarValue, setCalendarValue] = useState<DateValue[]>([]);
   const [sortBy, setSortBy] = useState<SortOption>('time_desc');
   const [showAll, setShowAll] = useState(false);
+
+  const eventCountByDay = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of activities) {
+      if (!item.createdAt) continue;
+      const key = toIsoDayKey(item.createdAt);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+  }, [activities]);
+
+  const calendarRangeLabel = useMemo(() => {
+    if (calendarValue.length === 0) return 'Calendar';
+    if (calendarValue.length === 1) {
+      return dateValueToLocalDate(calendarValue[0]).toLocaleDateString(
+        'en-US',
+        { month: 'short', day: 'numeric', year: 'numeric' },
+      );
+    }
+    const [first, second] = calendarValue;
+    const d1 = dateValueToLocalDate(first);
+    const d2 = dateValueToLocalDate(second);
+    const [start, end] = d1 <= d2 ? [first, second] : [second, first];
+    if (toIsoDayKey(d1) === toIsoDayKey(d2)) {
+      return d1.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      });
+    }
+    return `${formatDateValueShort(start)} – ${formatDateValueShort(end)}`;
+  }, [calendarValue]);
+
+  const todayPreset = useMemo(() => {
+    const now = new Date();
+    const today = parseDate(toIsoDayKey(now));
+    const yest = new Date(now);
+    yest.setDate(now.getDate() - 1);
+    const last7 = new Date(now);
+    last7.setDate(now.getDate() - 6);
+    return {
+      today: [today] as DateValue[],
+      yesterday: [parseDate(toIsoDayKey(yest))] as DateValue[],
+      last7: [parseDate(toIsoDayKey(last7)), today] as DateValue[],
+    };
+  }, []);
 
   const summary = useMemo(() => {
     const lockedCount = activities.filter((a) => a.action === 'locked').length;
@@ -156,7 +227,22 @@ export function RecentActivityCard({
         return false;
       }
 
-      if (timeRange !== 'all' && item.createdAt) {
+      if (calendarValue.length > 0) {
+        if (!item.createdAt) return false;
+        const first = dateValueToLocalDate(calendarValue[0]);
+        const second =
+          calendarValue.length > 1
+            ? dateValueToLocalDate(calendarValue[1])
+            : first;
+        const start = new Date(
+          Math.min(first.getTime(), second.getTime()),
+        );
+        start.setHours(0, 0, 0, 0);
+        const end = new Date(Math.max(first.getTime(), second.getTime()));
+        end.setHours(23, 59, 59, 999);
+        const ts = item.createdAt.getTime();
+        if (ts < start.getTime() || ts > end.getTime()) return false;
+      } else if (timeRange !== 'all' && item.createdAt) {
         const diffMs = nowMs - item.createdAt.getTime();
         if (timeRange === '24h' && diffMs > 24 * 60 * 60 * 1000) return false;
         if (timeRange === '7d' && diffMs > 7 * 24 * 60 * 60 * 1000) return false;
@@ -215,7 +301,15 @@ export function RecentActivityCard({
           return getTime(b) - getTime(a);
       }
     });
-  }, [activities, actionFilter, methodFilter, timeRange, searchQuery, sortBy]);
+  }, [
+    activities,
+    actionFilter,
+    methodFilter,
+    timeRange,
+    calendarValue,
+    searchQuery,
+    sortBy,
+  ]);
 
   const visibleItems = showAll
     ? filteredAndSorted
@@ -226,6 +320,7 @@ export function RecentActivityCard({
     actionFilter !== 'all' ||
     methodFilter !== 'all' ||
     timeRange !== 'all' ||
+    calendarValue.length > 0 ||
     sortBy !== 'time_desc';
 
   const handleExportCsv = () => {
@@ -425,25 +520,392 @@ export function RecentActivityCard({
                 </InputGroup>
               </Box>
 
-              {/* Time Range Filter */}
-              <HStack gap="1" flexWrap="wrap">
+              {/* Time Range Filter + Park UI DatePicker Calendar */}
+              <HStack gap="1.5" flexWrap="wrap">
                 {(
                   [
                     { value: 'all', label: 'All Time' },
                     { value: '24h', label: '24h' },
                     { value: '7d', label: '7d' },
                   ] as const
-                ).map((item) => (
-                  <Button
-                    key={item.value}
-                    size="xs"
-                    variant={timeRange === item.value ? 'solid' : 'outline'}
-                    colorPalette={timeRange === item.value ? 'indigo' : 'gray'}
-                    onClick={() => setTimeRange(item.value)}
-                  >
-                    {item.label}
-                  </Button>
-                ))}
+                ).map((item) => {
+                  const isActive =
+                    calendarValue.length === 0 && timeRange === item.value;
+                  return (
+                    <Button
+                      key={item.value}
+                      size="xs"
+                      variant={isActive ? 'solid' : 'outline'}
+                      colorPalette={isActive ? 'indigo' : 'gray'}
+                      onClick={() => {
+                        setCalendarValue([]);
+                        setTimeRange(item.value);
+                      }}
+                    >
+                      {item.label}
+                    </Button>
+                  );
+                })}
+
+                <DatePicker.Root
+                  selectionMode="range"
+                  value={calendarValue}
+                  onValueChange={(details) => {
+                    setCalendarValue(details.value);
+                    if (details.value.length > 0) {
+                      setTimeRange('all');
+                    }
+                  }}
+                  positioning={{ placement: 'bottom-end' }}
+                >
+                  <DatePicker.Control>
+                    <DatePicker.Trigger asChild>
+                      <Button
+                        size="xs"
+                        variant={
+                          calendarValue.length > 0 ? 'solid' : 'outline'
+                        }
+                        colorPalette={
+                          calendarValue.length > 0 ? 'indigo' : 'gray'
+                        }
+                      >
+                        <Icon size="xs">
+                          <Calendar />
+                        </Icon>
+                        {calendarRangeLabel}
+                      </Button>
+                    </DatePicker.Trigger>
+                    {calendarValue.length > 0 && (
+                      <DatePicker.ClearTrigger asChild>
+                        <IconButton
+                          size="xs"
+                          variant="outline"
+                          colorPalette="gray"
+                          aria-label="Clear calendar filter"
+                        >
+                          <Icon size="xs">
+                            <X />
+                          </Icon>
+                        </IconButton>
+                      </DatePicker.ClearTrigger>
+                    )}
+                  </DatePicker.Control>
+
+                  <Portal>
+                    <DatePicker.Positioner>
+                      <DatePicker.Content>
+                        <HStack
+                          gap="1"
+                          flexWrap="wrap"
+                          pb="2"
+                          borderBottomWidth="1px"
+                          borderColor="border"
+                        >
+                          <DatePicker.PresetTrigger
+                            value={todayPreset.today}
+                            asChild
+                          >
+                            <Button
+                              size="xs"
+                              variant="subtle"
+                              colorPalette="indigo"
+                            >
+                              Today
+                            </Button>
+                          </DatePicker.PresetTrigger>
+                          <DatePicker.PresetTrigger
+                            value={todayPreset.yesterday}
+                            asChild
+                          >
+                            <Button
+                              size="xs"
+                              variant="subtle"
+                              colorPalette="gray"
+                            >
+                              Yesterday
+                            </Button>
+                          </DatePicker.PresetTrigger>
+                          <DatePicker.PresetTrigger
+                            value={todayPreset.last7}
+                            asChild
+                          >
+                            <Button
+                              size="xs"
+                              variant="subtle"
+                              colorPalette="gray"
+                            >
+                              Last 7d
+                            </Button>
+                          </DatePicker.PresetTrigger>
+                        </HStack>
+
+                        {/* Day View */}
+                        <DatePicker.View view="day">
+                          <DatePicker.Context>
+                            {(api) => (
+                              <>
+                                <DatePicker.ViewControl>
+                                  <DatePicker.PrevTrigger asChild>
+                                    <IconButton
+                                      variant="plain"
+                                      size="xs"
+                                      colorPalette="gray"
+                                      aria-label="Previous month"
+                                    >
+                                      <Icon size="sm">
+                                        <ChevronLeft />
+                                      </Icon>
+                                    </IconButton>
+                                  </DatePicker.PrevTrigger>
+                                  <DatePicker.ViewTrigger asChild>
+                                    <Button
+                                      variant="plain"
+                                      size="xs"
+                                      colorPalette="gray"
+                                    >
+                                      <DatePicker.RangeText />
+                                    </Button>
+                                  </DatePicker.ViewTrigger>
+                                  <DatePicker.NextTrigger asChild>
+                                    <IconButton
+                                      variant="plain"
+                                      size="xs"
+                                      colorPalette="gray"
+                                      aria-label="Next month"
+                                    >
+                                      <Icon size="sm">
+                                        <ChevronRight />
+                                      </Icon>
+                                    </IconButton>
+                                  </DatePicker.NextTrigger>
+                                </DatePicker.ViewControl>
+
+                                <DatePicker.Table>
+                                  <DatePicker.TableHead>
+                                    <DatePicker.TableRow>
+                                      {api.weekDays.map((weekDay, idx) => (
+                                        <DatePicker.TableHeader key={idx}>
+                                          {weekDay.narrow}
+                                        </DatePicker.TableHeader>
+                                      ))}
+                                    </DatePicker.TableRow>
+                                  </DatePicker.TableHead>
+                                  <DatePicker.TableBody>
+                                    {api.weeks.map((week, wIdx) => (
+                                      <DatePicker.TableRow key={wIdx}>
+                                        {week.map((day, dIdx) => {
+                                          const dayKey = `${day.year}-${String(day.month).padStart(2, '0')}-${String(day.day).padStart(2, '0')}`;
+                                          const evCount =
+                                            eventCountByDay.get(dayKey) ?? 0;
+                                          return (
+                                            <DatePicker.TableCell
+                                              key={dIdx}
+                                              value={day}
+                                            >
+                                              <DatePicker.TableCellTrigger
+                                                title={
+                                                  evCount > 0
+                                                    ? `${evCount} ${evCount === 1 ? 'event' : 'events'} on ${dayKey}`
+                                                    : undefined
+                                                }
+                                              >
+                                                <Stack
+                                                  gap="0"
+                                                  align="center"
+                                                  justify="center"
+                                                >
+                                                  <Box as="span" lineHeight="1">
+                                                    {day.day}
+                                                  </Box>
+                                                  {evCount > 0 && (
+                                                    <Box
+                                                      w="1.5"
+                                                      h="1.5"
+                                                      mt="0.5"
+                                                      borderRadius="full"
+                                                      bg="green.9"
+                                                    />
+                                                  )}
+                                                </Stack>
+                                              </DatePicker.TableCellTrigger>
+                                            </DatePicker.TableCell>
+                                          );
+                                        })}
+                                      </DatePicker.TableRow>
+                                    ))}
+                                  </DatePicker.TableBody>
+                                </DatePicker.Table>
+                              </>
+                            )}
+                          </DatePicker.Context>
+                        </DatePicker.View>
+
+                        {/* Month View */}
+                        <DatePicker.View view="month">
+                          <DatePicker.Context>
+                            {(api) => (
+                              <>
+                                <DatePicker.ViewControl>
+                                  <DatePicker.PrevTrigger asChild>
+                                    <IconButton
+                                      variant="plain"
+                                      size="xs"
+                                      colorPalette="gray"
+                                      aria-label="Previous year"
+                                    >
+                                      <Icon size="sm">
+                                        <ChevronLeft />
+                                      </Icon>
+                                    </IconButton>
+                                  </DatePicker.PrevTrigger>
+                                  <DatePicker.ViewTrigger asChild>
+                                    <Button
+                                      variant="plain"
+                                      size="xs"
+                                      colorPalette="gray"
+                                    >
+                                      <DatePicker.RangeText />
+                                    </Button>
+                                  </DatePicker.ViewTrigger>
+                                  <DatePicker.NextTrigger asChild>
+                                    <IconButton
+                                      variant="plain"
+                                      size="xs"
+                                      colorPalette="gray"
+                                      aria-label="Next year"
+                                    >
+                                      <Icon size="sm">
+                                        <ChevronRight />
+                                      </Icon>
+                                    </IconButton>
+                                  </DatePicker.NextTrigger>
+                                </DatePicker.ViewControl>
+                                <DatePicker.Table>
+                                  <DatePicker.TableBody>
+                                    {api
+                                      .getMonthsGrid({
+                                        columns: 4,
+                                        format: 'short',
+                                      })
+                                      .map((months, mIdx) => (
+                                        <DatePicker.TableRow key={mIdx}>
+                                          {months.map((month, cIdx) => (
+                                            <DatePicker.TableCell
+                                              key={cIdx}
+                                              value={month.value}
+                                            >
+                                              <DatePicker.TableCellTrigger>
+                                                {month.label}
+                                              </DatePicker.TableCellTrigger>
+                                            </DatePicker.TableCell>
+                                          ))}
+                                        </DatePicker.TableRow>
+                                      ))}
+                                  </DatePicker.TableBody>
+                                </DatePicker.Table>
+                              </>
+                            )}
+                          </DatePicker.Context>
+                        </DatePicker.View>
+
+                        {/* Year View */}
+                        <DatePicker.View view="year">
+                          <DatePicker.Context>
+                            {(api) => (
+                              <>
+                                <DatePicker.ViewControl>
+                                  <DatePicker.PrevTrigger asChild>
+                                    <IconButton
+                                      variant="plain"
+                                      size="xs"
+                                      colorPalette="gray"
+                                      aria-label="Previous decade"
+                                    >
+                                      <Icon size="sm">
+                                        <ChevronLeft />
+                                      </Icon>
+                                    </IconButton>
+                                  </DatePicker.PrevTrigger>
+                                  <DatePicker.ViewTrigger asChild>
+                                    <Button
+                                      variant="plain"
+                                      size="xs"
+                                      colorPalette="gray"
+                                    >
+                                      <DatePicker.RangeText />
+                                    </Button>
+                                  </DatePicker.ViewTrigger>
+                                  <DatePicker.NextTrigger asChild>
+                                    <IconButton
+                                      variant="plain"
+                                      size="xs"
+                                      colorPalette="gray"
+                                      aria-label="Next decade"
+                                    >
+                                      <Icon size="sm">
+                                        <ChevronRight />
+                                      </Icon>
+                                    </IconButton>
+                                  </DatePicker.NextTrigger>
+                                </DatePicker.ViewControl>
+                                <DatePicker.Table>
+                                  <DatePicker.TableBody>
+                                    {api
+                                      .getYearsGrid({ columns: 4 })
+                                      .map((years, yIdx) => (
+                                        <DatePicker.TableRow key={yIdx}>
+                                          {years.map((year, cIdx) => (
+                                            <DatePicker.TableCell
+                                              key={cIdx}
+                                              value={year.value}
+                                            >
+                                              <DatePicker.TableCellTrigger>
+                                                {year.label}
+                                              </DatePicker.TableCellTrigger>
+                                            </DatePicker.TableCell>
+                                          ))}
+                                        </DatePicker.TableRow>
+                                      ))}
+                                  </DatePicker.TableBody>
+                                </DatePicker.Table>
+                              </>
+                            )}
+                          </DatePicker.Context>
+                        </DatePicker.View>
+
+                        <Flex
+                          align="center"
+                          justify="space-between"
+                          pt="2"
+                          borderTopWidth="1px"
+                          borderColor="border"
+                        >
+                          <HStack gap="1.5">
+                            <Box
+                              w="2"
+                              h="2"
+                              borderRadius="full"
+                              bg="green.9"
+                            />
+                            <Text fontSize="xs" color="fg.muted">
+                              Has activity · Pick 1 day or range
+                            </Text>
+                          </HStack>
+                          {calendarValue.length > 0 && (
+                            <Button
+                              size="xs"
+                              variant="plain"
+                              colorPalette="indigo"
+                              onClick={() => setCalendarValue([])}
+                            >
+                              Clear
+                            </Button>
+                          )}
+                        </Flex>
+                      </DatePicker.Content>
+                    </DatePicker.Positioner>
+                  </Portal>
+                </DatePicker.Root>
               </HStack>
             </Flex>
 
@@ -509,6 +971,7 @@ export function RecentActivityCard({
                     setActionFilter('all');
                     setMethodFilter('all');
                     setTimeRange('all');
+                    setCalendarValue([]);
                     setSortBy('time_desc');
                   }}
                 >
@@ -604,6 +1067,7 @@ export function RecentActivityCard({
                   setActionFilter('all');
                   setMethodFilter('all');
                   setTimeRange('all');
+                  setCalendarValue([]);
                 }}
               >
                 Clear filters

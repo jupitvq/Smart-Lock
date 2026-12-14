@@ -298,6 +298,39 @@ void main() {
         sortActivities(items, ActivitySortOrder.methodAsc).first.method,
         ActivityMethod.pin,
       );
+
+      final multiDay = [
+        LockActivity(
+          id: 'd1',
+          action: LockStatus.locked,
+          by: 'u1',
+          createdAt: DateTime(2026, 12, 10, 9, 0),
+        ),
+        LockActivity(
+          id: 'd2',
+          action: LockStatus.unlocked,
+          by: 'u1',
+          createdAt: DateTime(2026, 12, 12, 15, 30),
+        ),
+        LockActivity(
+          id: 'd3',
+          action: LockStatus.locked,
+          by: 'u1',
+          createdAt: DateTime(2026, 12, 14, 21, 0),
+        ),
+      ];
+      final singleDay = filterActivitiesByDateRange(
+        multiDay,
+        DateTime(2026, 12, 12),
+        DateTime(2026, 12, 12),
+      );
+      expect(singleDay.map((e) => e.id), ['d2']);
+      final rangeDays = filterActivitiesByDateRange(
+        multiDay,
+        DateTime(2026, 12, 11),
+        DateTime(2026, 12, 14),
+      );
+      expect(rangeDays.map((e) => e.id), ['d2', 'd3']);
     });
 
     test('evaluates scheduled and IF-WHEN-THEN overnight automations', () {

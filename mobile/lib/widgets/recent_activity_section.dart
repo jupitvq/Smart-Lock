@@ -36,6 +36,7 @@ class _RecentActivitySectionState extends State<RecentActivitySection> {
   _ActionFilter _actionFilter = _ActionFilter.all;
   _TriggerFilter _triggerFilter = _TriggerFilter.all;
   _RangeFilter _rangeFilter = _RangeFilter.all;
+  DateTimeRange? _calendarRange;
   ActivitySortOrder _sortOrder = ActivitySortOrder.newestFirst;
   bool _showAll = false;
 
@@ -52,6 +53,7 @@ class _RecentActivitySectionState extends State<RecentActivitySection> {
       _actionFilter = _ActionFilter.all;
       _triggerFilter = _TriggerFilter.all;
       _rangeFilter = _RangeFilter.all;
+      _calendarRange = null;
       _sortOrder = ActivitySortOrder.newestFirst;
     });
   }
@@ -61,7 +63,38 @@ class _RecentActivitySectionState extends State<RecentActivitySection> {
       _actionFilter != _ActionFilter.all ||
       _triggerFilter != _TriggerFilter.all ||
       _rangeFilter != _RangeFilter.all ||
+      _calendarRange != null ||
       _sortOrder != ActivitySortOrder.newestFirst;
+
+  Future<void> _openCalendarPicker() async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(now.year - 2, 1, 1),
+      lastDate: DateTime(now.year, now.month, now.day),
+      initialDateRange: _calendarRange ??
+          DateTimeRange(
+            start: now.subtract(const Duration(days: 6)),
+            end: now,
+          ),
+      helpText: 'Filter activity by calendar date',
+      saveText: 'Apply',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _calendarRange = picked;
+      _rangeFilter = _RangeFilter.all;
+    });
+  }
+
+  String _formatCalendarRangeLabel(DateTimeRange range) {
+    final sameDay = range.start.year == range.end.year &&
+        range.start.month == range.end.month &&
+        range.start.day == range.end.day;
+    final fmt = DateFormat.MMMd();
+    if (sameDay) return fmt.format(range.start);
+    return '${fmt.format(range.start)} – ${fmt.format(range.end)}';
+  }
 
   IconData _methodIcon(ActivityMethod method) {
     return switch (method) {
@@ -92,7 +125,15 @@ class _RecentActivitySectionState extends State<RecentActivitySection> {
         final now = DateTime.now();
         final q = _query.trim().toLowerCase();
 
-        final filtered = rawItems.where((item) {
+        final dateScoped = _calendarRange != null
+            ? filterActivitiesByDateRange(
+                rawItems,
+                _calendarRange!.start,
+                _calendarRange!.end,
+              )
+            : rawItems;
+
+        final filtered = dateScoped.where((item) {
           if (_actionFilter == _ActionFilter.locked &&
               item.action != LockStatus.locked) {
             return false;
@@ -113,7 +154,9 @@ class _RecentActivitySectionState extends State<RecentActivitySection> {
               !item.method.isHardware) {
             return false;
           }
-          if (_rangeFilter != _RangeFilter.all && item.createdAt != null) {
+          if (_calendarRange == null &&
+              _rangeFilter != _RangeFilter.all &&
+              item.createdAt != null) {
             final diff = now.difference(item.createdAt!);
             if (_rangeFilter == _RangeFilter.last24h && diff.inHours > 24) {
               return false;
@@ -176,6 +219,57 @@ class _RecentActivitySectionState extends State<RecentActivitySection> {
                       ],
                     ),
                   ),
+                  // Material 3 Calendar Date Range Picker button
+                  InkWell(
+                    onTap: _openCalendarPicker,
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _calendarRange != null
+                            ? accent
+                            : (isDark
+                                ? SmartHomeColors.darkCard
+                                : SmartHomeColors.lightSurface),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: _calendarRange != null ? accent : borderColor,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Symbols.calendar_month_rounded,
+                            size: 15,
+                            color: _calendarRange != null
+                                ? (isDark
+                                    ? const Color(0xFF0F1117)
+                                    : Colors.white)
+                                : accent,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            _calendarRange != null
+                                ? _formatCalendarRangeLabel(_calendarRange!)
+                                : 'Calendar',
+                            style: textTheme.labelSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: _calendarRange != null
+                                  ? (isDark
+                                      ? const Color(0xFF0F1117)
+                                      : Colors.white)
+                                  : accent,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
                   PopupMenuButton<ActivitySortOrder>(
                     tooltip: 'Sort activity',
                     initialValue: _sortOrder,
@@ -390,24 +484,42 @@ class _RecentActivitySectionState extends State<RecentActivitySection> {
                     const SizedBox(width: 10),
                     _FilterChipBtn(
                       label: '24h',
-                      selected: _rangeFilter == _RangeFilter.last24h,
-                      onTap: () => setState(
-                        () => _rangeFilter =
-                            _rangeFilter == _RangeFilter.last24h
-                                ? _RangeFilter.all
-                                : _RangeFilter.last24h,
-                      ),
+                      selected: _calendarRange == null &&
+                          _rangeFilter == _RangeFilter.last24h,
+                      onTap: () => setState(() {
+                        _calendarRange = null;
+                        _rangeFilter = _rangeFilter == _RangeFilter.last24h
+                            ? _RangeFilter.all
+                            : _RangeFilter.last24h;
+                      }),
                     ),
                     const SizedBox(width: 6),
                     _FilterChipBtn(
                       label: '7d',
-                      selected: _rangeFilter == _RangeFilter.last7d,
-                      onTap: () => setState(
-                        () => _rangeFilter = _rangeFilter == _RangeFilter.last7d
+                      selected: _calendarRange == null &&
+                          _rangeFilter == _RangeFilter.last7d,
+                      onTap: () => setState(() {
+                        _calendarRange = null;
+                        _rangeFilter = _rangeFilter == _RangeFilter.last7d
                             ? _RangeFilter.all
-                            : _RangeFilter.last7d,
-                      ),
+                            : _RangeFilter.last7d;
+                      }),
                     ),
+                    if (_calendarRange != null) ...[
+                      const SizedBox(width: 6),
+                      InputChip(
+                        avatar: Icon(
+                          Symbols.calendar_month_rounded,
+                          size: 14,
+                          color: accent,
+                        ),
+                        label: Text(_formatCalendarRangeLabel(_calendarRange!)),
+                        onPressed: _openCalendarPicker,
+                        onDeleted: () => setState(() => _calendarRange = null),
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ],
                     if (_hasActiveFilters) ...[
                       const SizedBox(width: 8),
                       TextButton(

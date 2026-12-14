@@ -5,6 +5,7 @@ export { Button, ButtonGroup, type ButtonGroupProps, type ButtonProps } from "./
 export * as Card from "./card";
 export { CloseButton, type CloseButtonProps } from "./close-button";
 export { Code, type CodeProps } from "./code";
+export * as DatePicker from "./date-picker";
 export * as Dialog from "./dialog";
 export * as Field from "./field";
 export { Group, type GroupProps } from "./group";
