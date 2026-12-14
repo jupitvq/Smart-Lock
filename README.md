@@ -20,17 +20,15 @@ A full-stack **Lock Manager** application for smart padlocks built with **Fireba
 ### Web App (`web/`)
 - Built with **Park UI** (`@ark-ui/react` + **Panda CSS**) and **Lucide** icons (`lucide-react`).
 - Login page with email/password validation, friendly error mapping, and an emulator autofill helper.
-- Real-time Lock List with search by **name or serial**, status badges, battery indicators (**red under 20%**), and a low-battery warning banner.
-- Lock/unlock toggle button with a loading spinner and synchronous double-click guard.
-- Lock Detail page displaying the **10 most recent activities** in real time.
-- **"Add Lock" modal form** with inline client-side validation errors (name, `LK` + 6 digits serial format, battery `0–100`, initial status).
+- Real-time Lock List with search by **name, serial, room, or hardware model**, status filter segments, status badges, battery indicators (**red under 20%**), and a low-battery warning banner.
+- **Auto-Pairing Radar (BLE / Matter)** & **Manual Add Lock** modal with inline validation errors and **4 hardware models** (`LockCore Mini`, `Sentinel Pro Bio`, `Aegis Ultra UWB`, `Titan Vault Industrial`) — each unlocking different smart features while keeping battery monitoring across all models.
+- Lock Detail page with **model-adaptive smart controls** (Auto-Lock timer, UWB proximity, Biometric Touch ID, Guest OTP PIN, NFC tap, Dual-Auth shield, Tamper siren, Acoustic finder) and the **10 most recent activities** in real time.
 - **Bonus**: real-time cross-client updates (`onSnapshot`) and persisted **Dark Mode** toggle.
 
 ### Mobile App (`mobile/`)
-- Android Material 3 / Material You **Smart Home** interface using **Poppins** typography (`google_fonts`) and **Material Symbols** Android icons (`material_symbols_icons`).
-- Login screen with form validation, error states, loading state, and emulator autofill helper.
-- Real-time Lock List with a **low-battery warning banner** (`< 20%`), red low-battery indicators, search bar, and pull-to-refresh.
-- Lock Detail screen with status badge, battery indicator, double-tap-protected lock/unlock button, and the **10 most recent activities**.
+- Android Material 3 / Material You **IoT Smart Home** interface using **Poppins** typography (`google_fonts`) and **Material Symbols** Android icons (`material_symbols_icons`).
+- 3-tab Smart Home Navigation (`Home` security dashboard + Lock All hero banner, `Auto-Pair` animated BLE/Matter radar scanner with cryptographic handshake, and `Scenes` one-tap automations: Away Mode, Night Guard, Rotate Guest PINs).
+- Lock Detail screen with glowing interactive circular lock dial, **model-adaptive IoT controls** (live UWB proximity distance simulator, Touch ID simulator, NFC tap simulator, Guest OTP PIN, Dual-Auth safety shield, Auto-Lock presets, Acoustic finder, Siren drill), and the **10 most recent activities**.
 - Dedicated **Loading**, **Empty**, and **Error** (including offline / no internet + Retry) states across screens.
 - **Bonus**: real-time updates (`.snapshots()`) and **Dark Mode** toggle.
 

@@ -12,7 +12,7 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
-  group('SmartLock model', () {
+  group('SmartLock model & hardware capabilities', () {
     test('identifies low battery strictly below 20%', () {
       const low = SmartLock(
         id: '1',
@@ -35,6 +35,33 @@ void main() {
       expect(ok.isLowBattery, isFalse);
       expect(low.status.toggled, LockStatus.unlocked);
       expect(ok.status.toggled, LockStatus.locked);
+    });
+
+    test('each lock model exposes distinct capabilities and valid auto-pair serials',
+        () {
+      expect(LockModelType.coreMini.supports(LockCapability.findBeep), isTrue);
+      expect(
+        LockModelType.coreMini.supports(LockCapability.uwbProximity),
+        isFalse,
+      );
+      expect(
+        LockModelType.aegisUwb.supports(LockCapability.uwbProximity),
+        isTrue,
+      );
+      expect(
+        LockModelType.titanVault.supports(LockCapability.dualAuth),
+        isTrue,
+      );
+      expect(
+        LockModelType.sentinelBio.supports(LockCapability.guestPin),
+        isTrue,
+      );
+
+      final discovered = discoverNearbyMockLocks();
+      expect(discovered.length, 4);
+      for (final d in discovered) {
+        expect(RegExp(r'^LK[0-9]{6}$').hasMatch(d.serial), isTrue);
+      }
     });
   });
 

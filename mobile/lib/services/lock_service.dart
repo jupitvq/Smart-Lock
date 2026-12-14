@@ -89,21 +89,129 @@ class LockService {
         isNetworkError: true,
       );
     } on FirebaseException catch (e) {
-      if (e.code == 'unavailable' || e.code == 'deadline-exceeded') {
-        throw const LockServiceException(
-          'No internet connection or Firestore is unreachable.',
-          isNetworkError: true,
-        );
-      }
-      if (e.code == 'permission-denied') {
-        throw const LockServiceException(
-          'Permission denied. Make sure you are signed in and the update is valid.',
-        );
-      }
-      throw LockServiceException(
-        e.message ?? 'Failed to update lock (${e.code}).',
+      throw _mapWriteError(e);
+    }
+  }
+
+  Future<int> lockAllUnlocked({
+    required List<SmartLock> locks,
+    required String userId,
+  }) async {
+    final unlocked = locks.where((l) => !l.isLocked).toList();
+    if (unlocked.isEmpty) return 0;
+
+    final batch = _firestore.batch();
+    for (final lock in unlocked) {
+      final lockRef = _locksRef.doc(lock.id);
+      final actRef = lockRef.collection('activities').doc();
+      batch.update(lockRef, {
+        'status': LockStatus.locked.value,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      batch.set(actRef, {
+        'action': LockStatus.locked.value,
+        'by': userId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+
+    try {
+      await batch.commit().timeout(const Duration(seconds: 12));
+      return unlocked.length;
+    } on TimeoutException {
+      throw const LockServiceException(
+        'No internet connection or server did not respond.',
+        isNetworkError: true,
+      );
+    } on FirebaseException catch (e) {
+      throw _mapWriteError(e);
+    }
+  }
+
+  Future<String> createLock({
+    required String name,
+    required String serial,
+    required int battery,
+    required LockModelType model,
+    LockStatus status = LockStatus.locked,
+    String room = 'Main Area',
+    int signalStrength = -48,
+  }) async {
+    final payload = <String, dynamic>{
+      'name': name.trim(),
+      'serial': serial.trim(),
+      'status': status.value,
+      'battery': battery.clamp(0, 100),
+      'model': model.id,
+      'room': room.trim().isEmpty ? 'Main Area' : room.trim(),
+      'firmware': model.firmware,
+      'signalStrength': signalStrength,
+      'features': model.defaultFeatures.toMap(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+
+    if (model.supports(LockCapability.guestPin)) {
+      payload['guestPin'] = generateGuestOtpPin();
+    }
+
+    try {
+      final docRef = await _locksRef
+          .add(payload)
+          .timeout(const Duration(seconds: 12));
+      return docRef.id;
+    } on TimeoutException {
+      throw const LockServiceException(
+        'Connection timed out while pairing lock.',
+        isNetworkError: true,
+      );
+    } on FirebaseException catch (e) {
+      throw _mapWriteError(e);
+    }
+  }
+
+  Future<void> updateLockFeatures({
+    required String lockId,
+    required LockFeatures features,
+    String? guestPin,
+  }) async {
+    final payload = <String, dynamic>{
+      'features': features.toMap(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+    if (guestPin != null) {
+      payload['guestPin'] = guestPin;
+    }
+
+    try {
+      await _locksRef
+          .doc(lockId)
+          .update(payload)
+          .timeout(const Duration(seconds: 12));
+    } on TimeoutException {
+      throw const LockServiceException(
+        'No internet connection. Feature change was not saved.',
+        isNetworkError: true,
+      );
+    } on FirebaseException catch (e) {
+      throw _mapWriteError(e);
+    }
+  }
+
+  LockServiceException _mapWriteError(FirebaseException e) {
+    if (e.code == 'unavailable' || e.code == 'deadline-exceeded') {
+      return const LockServiceException(
+        'No internet connection or Firestore is unreachable.',
+        isNetworkError: true,
       );
     }
+    if (e.code == 'permission-denied') {
+      return const LockServiceException(
+        'Permission denied. Make sure you are signed in and the data is valid.',
+      );
+    }
+    return LockServiceException(
+      e.message ?? 'Failed to update lock (${e.code}).',
+    );
   }
 }
 

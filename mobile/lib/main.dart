@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'firebase_options.dart';
-import 'screens/lock_list_screen.dart';
+import 'screens/home_shell_screen.dart';
 import 'screens/login_screen.dart';
 import 'services/auth_service.dart';
 import 'services/lock_service.dart';
@@ -147,7 +147,7 @@ class _SmartLockAppState extends State<SmartLockApp> {
                       );
                     }
 
-                    return LockListScreen(
+                    return HomeShellScreen(
                       authService: _authService,
                       lockService: _lockService,
                       themeController: _themeController,
