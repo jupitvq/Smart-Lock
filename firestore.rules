@@ -1,0 +1,58 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidStatus(status) {
+      return status in ['locked', 'unlocked'];
+    }
+
+    function isValidSerial(serial) {
+      return serial is string && serial.matches('^LK[0-9]{6}$');
+    }
+
+    function isValidBattery(battery) {
+      return (battery is int || battery is float)
+        && battery >= 0
+        && battery <= 100;
+    }
+
+    function isValidLock(data) {
+      return data.keys().hasAll(['name', 'serial', 'status', 'battery', 'updatedAt'])
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 100
+        && isValidSerial(data.serial)
+        && isValidStatus(data.status)
+        && isValidBattery(data.battery)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivity(data) {
+      return data.keys().hasAll(['action', 'by', 'createdAt'])
+        && isValidStatus(data.action)
+        && data.by is string
+        && data.by == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    match /locks/{lockId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidLock(request.resource.data);
+      allow delete: if isSignedIn();
+
+      match /activities/{activityId} {
+        allow read: if isSignedIn();
+        allow create: if isSignedIn() && isValidActivity(request.resource.data);
+        allow update, delete: if false;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
