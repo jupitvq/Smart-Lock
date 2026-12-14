@@ -35,8 +35,8 @@ const SEED_LOCKS = [
     battery: 92,
     model: 'uwb-shackle',
     zone: 'Warehouse',
-    firmware: 'v4.2.1',
-    signalStrength: -42,
+    firmware: 'v4.3.0',
+    signalStrength: -36,
     guestPin: '482910',
     features: {
       autoLockEnabled: true,
@@ -64,7 +64,7 @@ const SEED_LOCKS = [
     model: 'cargo-scan',
     zone: 'Loading Dock',
     firmware: 'v3.6.0',
-    signalStrength: -49,
+    signalStrength: -52,
     guestPin: '619402',
     features: {
       autoLockEnabled: true,
@@ -88,7 +88,7 @@ const SEED_LOCKS = [
     model: 'titan-vault',
     zone: 'Data Center',
     firmware: 'v3.9.0',
-    signalStrength: -54,
+    signalStrength: -45,
     features: {
       autoLockEnabled: true,
       autoLockSeconds: 15,
@@ -110,8 +110,8 @@ const SEED_LOCKS = [
     battery: 64,
     model: 'bio-padlock',
     zone: 'Logistics',
-    firmware: 'v3.4.2',
-    signalStrength: -58,
+    firmware: 'v3.5.0',
+    signalStrength: -61,
     guestPin: '739204',
     features: {
       autoLockEnabled: false,
@@ -133,8 +133,8 @@ const SEED_LOCKS = [
     battery: 99,
     model: 'solar-padlock',
     zone: 'Perimeter',
-    firmware: 'v2.8.0',
-    signalStrength: -61,
+    firmware: 'v2.9.2',
+    signalStrength: -74,
     features: {
       autoLockEnabled: true,
       autoLockSeconds: 45,
@@ -156,7 +156,7 @@ const SEED_LOCKS = [
     model: 'core-mini',
     zone: 'Workshop',
     firmware: 'v2.1.4',
-    signalStrength: -73,
+    signalStrength: -83,
     features: {
       autoLockEnabled: true,
       autoLockSeconds: 30,
@@ -176,7 +176,7 @@ const SEED_LOCKS = [
     model: 'uwb-shackle',
     zone: 'Yard',
     firmware: 'v4.2.1',
-    signalStrength: -48,
+    signalStrength: -68,
     guestPin: '305821',
     features: {
       autoLockEnabled: true,
@@ -202,7 +202,7 @@ const SEED_LOCKS = [
     model: 'solar-padlock',
     zone: 'Rooftop',
     firmware: 'v2.8.0',
-    signalStrength: -67,
+    signalStrength: -79,
     features: {
       autoLockEnabled: true,
       autoLockSeconds: 60,

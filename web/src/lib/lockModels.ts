@@ -287,55 +287,84 @@ export function generateGuestPin(): string {
   return String(Math.floor(100000 + Math.random() * 900000));
 }
 
+export function generateRandomSignalStrength(): number {
+  return -(37 + Math.floor(Math.random() * 46));
+}
+
+export interface SignalQuality {
+  label: 'Excellent' | 'Good' | 'Fair' | 'Weak';
+  colorPalette: 'green' | 'blue' | 'amber' | 'red';
+  colorToken: string;
+}
+
+export function describeSignalQuality(rssi: number): SignalQuality {
+  if (rssi >= -50) {
+    return { label: 'Excellent', colorPalette: 'green', colorToken: 'green.11' };
+  }
+  if (rssi >= -65) {
+    return { label: 'Good', colorPalette: 'blue', colorToken: 'blue.11' };
+  }
+  if (rssi >= -75) {
+    return { label: 'Fair', colorPalette: 'amber', colorToken: 'amber.11' };
+  }
+  return { label: 'Weak', colorPalette: 'red', colorToken: 'red.11' };
+}
+
 export function discoverNearbyMockDevices(): DiscoveredBleDevice[] {
   const presets: Array<{
     model: LockModelId;
     battery: number;
-    rssi: number;
+    baseRssi: number;
     distanceLabel: string;
   }> = [
     {
       model: 'uwb-shackle',
       battery: 96,
-      rssi: -40,
+      baseRssi: -38,
       distanceLabel: '0.6m away',
     },
     {
       model: 'bio-padlock',
       battery: 92,
-      rssi: -45,
-      distanceLabel: '1.1m away',
+      baseRssi: -48,
+      distanceLabel: '1.3m away',
     },
     {
       model: 'cargo-scan',
       battery: 89,
-      rssi: -49,
-      distanceLabel: '1.6m away',
+      baseRssi: -58,
+      distanceLabel: '2.4m away',
     },
     {
       model: 'solar-padlock',
       battery: 100,
-      rssi: -52,
-      distanceLabel: '2.1m away',
+      baseRssi: -66,
+      distanceLabel: '3.6m away',
     },
     {
       model: 'titan-vault',
       battery: 94,
-      rssi: -58,
-      distanceLabel: '2.8m away',
+      baseRssi: -74,
+      distanceLabel: '5.1m away',
     },
     {
       model: 'core-mini',
       battery: 84,
-      rssi: -63,
-      distanceLabel: '3.4m away',
+      baseRssi: -81,
+      distanceLabel: '6.8m away',
     },
   ];
 
-  return presets.map((item, idx) => ({
-    id: `ble-${Date.now()}-${idx}`,
-    factoryName: LOCK_MODELS[item.model].name,
-    ...item,
-    serial: generateRandomSerial(),
-  }));
+  return presets.map((item, idx) => {
+    const jitter = Math.floor(Math.random() * 7) - 3;
+    return {
+      id: `ble-${Date.now()}-${idx}`,
+      factoryName: LOCK_MODELS[item.model].name,
+      model: item.model,
+      battery: item.battery,
+      rssi: Math.min(-32, Math.max(-88, item.baseRssi + jitter)),
+      distanceLabel: item.distanceLabel,
+      serial: generateRandomSerial(),
+    };
+  });
 }

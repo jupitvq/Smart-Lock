@@ -16,6 +16,7 @@ import {
 import { db } from '@/lib/firebase';
 import {
   generateGuestPin,
+  generateRandomSignalStrength,
   hasCapability,
   resolveLockModel,
 } from '@/lib/lockModels';
@@ -171,7 +172,10 @@ export async function createLock(input: NewLockInput): Promise<string> {
     model: spec.id,
     zone: input.zone?.trim() || 'Unassigned',
     firmware: spec.firmware,
-    signalStrength: -48,
+    signalStrength:
+      typeof input.signalStrength === 'number'
+        ? input.signalStrength
+        : generateRandomSignalStrength(),
     features: {
       ...spec.defaultFeatures,
       ...(input.features ?? {}),

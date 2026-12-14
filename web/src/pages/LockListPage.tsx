@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Clock,
   Cpu,
+  Download,
   Lock,
   Plus,
   Radar,
@@ -38,7 +39,11 @@ import {
   subscribeToLocks,
   toggleLockStatus,
 } from '@/services/lockService';
-import { resolveLockModel } from '@/lib/lockModels';
+import {
+  describeSignalQuality,
+  isFirmwareUpdateAvailable,
+  resolveLockModel,
+} from '@/lib/lockModels';
 import { formatRelativeTime, isLowBattery } from '@/lib/validation';
 import { StatusBadge } from '@/components/StatusBadge';
 import { BatteryIndicator } from '@/components/BatteryIndicator';
@@ -46,7 +51,7 @@ import { LockToggleButton } from '@/components/LockToggleButton';
 import { AddLockModal } from '@/components/AddLockModal';
 import type { SmartLock } from '@/types/lock';
 
-type LockFilter = 'all' | 'locked' | 'unlocked' | 'low';
+type LockFilter = 'all' | 'locked' | 'unlocked' | 'low' | 'firmware';
 
 export function LockListPage() {
   const { user } = useAuth();
@@ -87,8 +92,14 @@ export function LockListPage() {
       if (filter === 'locked' && lock.status !== 'locked') return false;
       if (filter === 'unlocked' && lock.status !== 'unlocked') return false;
       if (filter === 'low' && !isLowBattery(lock.battery)) return false;
-      if (!q) return true;
       const spec = resolveLockModel(lock.model);
+      if (
+        filter === 'firmware' &&
+        !isFirmwareUpdateAvailable(lock.firmware, spec.latestFirmware)
+      ) {
+        return false;
+      }
+      if (!q) return true;
       return (
         lock.name.toLowerCase().includes(q) ||
         lock.serial.toLowerCase().includes(q) ||
@@ -101,12 +112,18 @@ export function LockListPage() {
   const stats = useMemo(() => {
     const lockedCount = locks.filter((l) => l.status === 'locked').length;
     const lowBatteryLocks = locks.filter((l) => isLowBattery(l.battery));
+    const fwUpdateLocks = locks.filter((l) => {
+      const spec = resolveLockModel(l.model);
+      return isFirmwareUpdateAvailable(l.firmware, spec.latestFirmware);
+    });
     return {
       total: locks.length,
       locked: lockedCount,
       unlocked: locks.length - lockedCount,
       lowBatteryCount: lowBatteryLocks.length,
       lowBatteryNames: lowBatteryLocks.map((l) => l.name),
+      firmwareUpdateCount: fwUpdateLocks.length,
+      firmwareUpdateNames: fwUpdateLocks.map((l) => l.name),
     };
   }, [locks]);
 
@@ -270,6 +287,37 @@ export function LockListPage() {
         </Alert.Root>
       )}
 
+      {/* Firmware update notice banner */}
+      {!loading && stats.firmwareUpdateCount > 0 && (
+        <Alert.Root status="info" variant="surface" alignItems="center">
+          <Alert.Indicator>
+            <Download />
+          </Alert.Indicator>
+          <Alert.Content>
+            <Alert.Title>
+              {stats.firmwareUpdateCount}{' '}
+              {stats.firmwareUpdateCount === 1
+                ? 'padlock has an'
+                : 'padlocks have'}{' '}
+              OTA firmware update available
+            </Alert.Title>
+            <Alert.Description>
+              Pending updates: {stats.firmwareUpdateNames.join(', ')}
+            </Alert.Description>
+          </Alert.Content>
+          <Button
+            size="xs"
+            variant="outline"
+            colorPalette="indigo"
+            onClick={() =>
+              setFilter(filter === 'firmware' ? 'all' : 'firmware')
+            }
+          >
+            {filter === 'firmware' ? 'Show All' : 'View Updates'}
+          </Button>
+        </Alert.Root>
+      )}
+
       {/* Action error banner */}
       {actionError && (
         <Alert.Root status="error" variant="surface" alignItems="center">
@@ -337,7 +385,8 @@ export function LockListPage() {
               details.value === 'all' ||
               details.value === 'locked' ||
               details.value === 'unlocked' ||
-              details.value === 'low'
+              details.value === 'low' ||
+              details.value === 'firmware'
             ) {
               setFilter(details.value);
             }
@@ -351,6 +400,7 @@ export function LockListPage() {
               { value: 'locked', label: 'Locked' },
               { value: 'unlocked', label: 'Unlocked' },
               { value: 'low', label: 'Low Battery' },
+              { value: 'firmware', label: 'FW Updates' },
             ]}
           />
         </SegmentGroup.Root>
@@ -455,6 +505,11 @@ export function LockListPage() {
           {filteredLocks.map((lock) => {
             const low = isLowBattery(lock.battery);
             const spec = resolveLockModel(lock.model);
+            const sig = describeSignalQuality(lock.signalStrength);
+            const hasFwUpdate = isFirmwareUpdateAvailable(
+              lock.firmware,
+              spec.latestFirmware,
+            );
             return (
               <Card.Root
                 key={lock.id}
@@ -495,6 +550,44 @@ export function LockListPage() {
 
                 <Card.Body pb="4" gap="3">
                   <BatteryIndicator battery={lock.battery} />
+
+                  {hasFwUpdate && (
+                    <Flex
+                      align="center"
+                      justify="space-between"
+                      gap="2"
+                      px="2.5"
+                      py="1.5"
+                      borderRadius="l2"
+                      bg="indigo.subtle.bg"
+                      borderWidth="1px"
+                      borderColor="indigo.surface.border"
+                    >
+                      <HStack gap="1.5" minW="0">
+                        <Icon size="xs" color="indigo.11">
+                          <Download />
+                        </Icon>
+                        <Text
+                          fontSize="xs"
+                          fontWeight="medium"
+                          color="indigo.11"
+                          truncate
+                        >
+                          Firmware {spec.latestFirmware} available (current{' '}
+                          {lock.firmware})
+                        </Text>
+                      </HStack>
+                      <Link
+                        asChild
+                        fontSize="xs"
+                        fontWeight="semibold"
+                        color="indigo.11"
+                        flexShrink="0"
+                      >
+                        <RouterLink to={`/locks/${lock.id}`}>Update</RouterLink>
+                      </Link>
+                    </Flex>
+                  )}
 
                   {/* Model-specific active feature badges */}
                   <HStack gap="1.5" flexWrap="wrap">
@@ -555,11 +648,11 @@ export function LockListPage() {
                       </Text>
                     </HStack>
                     <HStack gap="1">
-                      <Icon size="xs" color="green.11">
+                      <Icon size="xs" color={sig.colorToken}>
                         <Signal />
                       </Icon>
                       <Text fontSize="xs" color="fg.muted">
-                        {spec.protocol}
+                        {lock.signalStrength} dBm · {sig.label}
                       </Text>
                     </HStack>
                   </Flex>

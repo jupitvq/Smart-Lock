@@ -25,8 +25,33 @@ class DeviceConfigSection extends StatefulWidget {
 
 class _DeviceConfigSectionState extends State<DeviceConfigSection> {
   bool _runningDiag = false;
-  bool _recharging = false;
+  bool _charging = false;
+  int _chargingLevel = 0;
+  int _lastSyncedBattery = 0;
+  Timer? _chargingTimer;
   _DiagSnapshot? _diag;
+
+  @override
+  void initState() {
+    super.initState();
+    _chargingLevel = widget.lock.battery;
+    _lastSyncedBattery = widget.lock.battery;
+  }
+
+  @override
+  void didUpdateWidget(covariant DeviceConfigSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_charging && widget.lock.battery != oldWidget.lock.battery) {
+      _chargingLevel = widget.lock.battery;
+      _lastSyncedBattery = widget.lock.battery;
+    }
+  }
+
+  @override
+  void dispose() {
+    _chargingTimer?.cancel();
+    super.dispose();
+  }
 
   void _toast(String msg) {
     if (!mounted) return;
@@ -44,11 +69,7 @@ class _DeviceConfigSectionState extends State<DeviceConfigSection> {
 
     final lock = widget.lock;
     final voltage = (3.2 + (lock.battery / 100.0) * 1.0).toStringAsFixed(2);
-    final rssiQuality = lock.signalStrength >= -50
-        ? 'Excellent'
-        : lock.signalStrength >= -65
-            ? 'Good'
-            : 'Fair';
+    final rssiQuality = describeSignalQuality(lock.signalStrength);
 
     setState(() {
       _runningDiag = false;
@@ -62,21 +83,66 @@ class _DeviceConfigSectionState extends State<DeviceConfigSection> {
     _toast('Hardware self-test passed on "${lock.name}"');
   }
 
-  Future<void> _simulateRecharge() async {
+  Future<void> _toggleCharging() async {
     final lock = widget.lock;
-    if (_recharging || lock.battery >= 100) return;
-    setState(() => _recharging = true);
-    try {
-      await widget.lockService.updateLockConfig(
-        lockId: lock.id,
-        battery: 100,
-      );
-      _toast('Battery recharged to 100% · synced');
-    } catch (e) {
-      _toast(describeFirestoreError(e));
-    } finally {
-      if (mounted) setState(() => _recharging = false);
+    if (_charging) {
+      _chargingTimer?.cancel();
+      _chargingTimer = null;
+      final finalLevel = _chargingLevel;
+      setState(() => _charging = false);
+      try {
+        if (finalLevel != _lastSyncedBattery) {
+          await widget.lockService.updateLockConfig(
+            lockId: lock.id,
+            battery: finalLevel,
+          );
+          _lastSyncedBattery = finalLevel;
+        }
+        _toast('Charging paused at $finalLevel% · synced');
+      } catch (e) {
+        _toast(describeFirestoreError(e));
+      }
+      return;
     }
+
+    if (lock.battery >= 100) return;
+
+    setState(() {
+      _charging = true;
+      _chargingLevel = lock.battery;
+      _lastSyncedBattery = lock.battery;
+    });
+
+    _chargingTimer = Timer.periodic(const Duration(milliseconds: 280), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+
+      final prev = _chargingLevel;
+      final next = (prev + 2).clamp(0, 100);
+      setState(() => _chargingLevel = next);
+
+      final crossedLow = prev < 20 && next >= 20;
+      final hitCheckpoint = next - _lastSyncedBattery >= 10;
+      final reachedFull = next >= 100;
+
+      if (crossedLow || hitCheckpoint || reachedFull) {
+        _lastSyncedBattery = next;
+        unawaited(
+          widget.lockService
+              .updateLockConfig(lockId: lock.id, battery: next)
+              .catchError((_) {}),
+        );
+      }
+
+      if (reachedFull) {
+        timer.cancel();
+        _chargingTimer = null;
+        setState(() => _charging = false);
+        _toast('Battery fully charged (100%) · synced');
+      }
+    });
   }
 
   Future<void> _confirmUnpair() async {
@@ -311,53 +377,75 @@ class _DeviceConfigSectionState extends State<DeviceConfigSection> {
 
               Divider(height: 1, indent: 56, endIndent: 16, color: borderColor),
 
-              // 4. Simulate Battery Recharge
+              // 4. Smooth Simulated Battery Charging
               ListTile(
-                onTap: (_recharging || lock.battery >= 100)
+                onTap: (!_charging && lock.battery >= 100)
                     ? null
-                    : _simulateRecharge,
+                    : _toggleCharging,
                 leading: _RowIconBox(
                   icon: Symbols.battery_charging_full_rounded,
-                  color: isDark
-                      ? SmartHomeColors.lockedDarkFg
-                      : SmartHomeColors.lockedLightFg,
+                  color: _charging
+                      ? (isDark
+                          ? SmartHomeColors.unlockedDarkFg
+                          : SmartHomeColors.unlockedLightFg)
+                      : (isDark
+                          ? SmartHomeColors.lockedDarkFg
+                          : SmartHomeColors.lockedLightFg),
                 ),
                 title: Text(
-                  'Simulate battery recharge',
+                  _charging
+                      ? 'Charging padlock ($_chargingLevel%)'
+                      : 'Simulate battery charging',
                   style: textTheme.titleSmall?.copyWith(fontSize: 13.5),
                 ),
                 subtitle: Text(
-                  lock.battery >= 100
-                      ? 'Battery already at 100%'
-                      : 'Set battery to 100% (mock USB-C / cell swap)',
+                  _charging
+                      ? 'USB-C / Solar trickle active · tap Stop to pause'
+                      : (lock.battery >= 100
+                          ? 'Battery already at 100%'
+                          : 'Smoothly charge from ${lock.battery}% upward'),
                   style: textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                     fontSize: 11.5,
                   ),
                 ),
-                trailing: _recharging
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(
-                        lock.battery >= 100 ? 'Full' : 'Charge',
-                        style: textTheme.labelMedium?.copyWith(
-                          color: lock.battery >= 100
-                              ? colorScheme.onSurfaceVariant
-                              : (isDark
-                                  ? SmartHomeColors.lockedDarkFg
-                                  : SmartHomeColors.lockedLightFg),
-                          fontSize: 12,
-                        ),
-                      ),
+                trailing: Text(
+                  _charging
+                      ? 'Stop'
+                      : (lock.battery >= 100 ? 'Full' : 'Charge'),
+                  style: textTheme.labelMedium?.copyWith(
+                    color: _charging
+                        ? (isDark
+                            ? SmartHomeColors.unlockedDarkFg
+                            : SmartHomeColors.unlockedLightFg)
+                        : (lock.battery >= 100
+                            ? colorScheme.onSurfaceVariant
+                            : (isDark
+                                ? SmartHomeColors.lockedDarkFg
+                                : SmartHomeColors.lockedLightFg)),
+                    fontSize: 12,
+                  ),
+                ),
               ),
+              if (_charging)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(56, 0, 16, 12),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      value: _chargingLevel / 100.0,
+                      minHeight: 6,
+                      color: isDark
+                          ? SmartHomeColors.lockedDarkFg
+                          : SmartHomeColors.lockedLightFg,
+                    ),
+                  ),
+                ),
               Divider(height: 1, indent: 56, endIndent: 16, color: borderColor),
 
               // 5. Unpair Padlock
               ListTile(
-                onTap: _confirmUnpair,
+                onTap: _charging ? null : _confirmUnpair,
                 leading: _RowIconBox(
                   icon: Symbols.delete_outline_rounded,
                   color: dangerFg,

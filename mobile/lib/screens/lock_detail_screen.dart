@@ -776,14 +776,31 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
                             Text(
                               '${lock.signalStrength} dBm',
                               style: textTheme.titleMedium?.copyWith(
-                                fontSize: 16,
+                                fontSize: 15,
                               ),
                             ),
                             Text(
-                              'Signal',
+                              'Signal · ${describeSignalQuality(lock.signalStrength)}',
                               style: textTheme.bodySmall?.copyWith(
-                                fontSize: 11.5,
-                                color: colorScheme.onSurfaceVariant,
+                                fontSize: 11,
+                                color: lock.signalStrength >= -50
+                                    ? (isDark
+                                        ? SmartHomeColors.lockedDarkFg
+                                        : SmartHomeColors.lockedLightFg)
+                                    : lock.signalStrength >= -65
+                                        ? (isDark
+                                            ? SmartHomeColors.seedDark
+                                            : SmartHomeColors.seedLight)
+                                        : lock.signalStrength >= -75
+                                            ? (isDark
+                                                ? SmartHomeColors.unlockedDarkFg
+                                                : SmartHomeColors
+                                                    .unlockedLightFg)
+                                            : (isDark
+                                                ? SmartHomeColors.dangerDarkFg
+                                                : SmartHomeColors
+                                                    .dangerLightFg),
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ],

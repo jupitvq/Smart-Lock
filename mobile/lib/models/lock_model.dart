@@ -471,8 +471,20 @@ String generateGuestOtpPin() {
   return (100000 + _random.nextInt(900000)).toString();
 }
 
+int generateRandomSignalStrength() {
+  return -(37 + _random.nextInt(46));
+}
+
+String describeSignalQuality(int rssi) {
+  if (rssi >= -50) return 'Excellent';
+  if (rssi >= -65) return 'Good';
+  if (rssi >= -75) return 'Fair';
+  return 'Weak';
+}
+
 List<DiscoveredIotDevice> discoverNearbyMockLocks() {
   final ts = DateTime.now().millisecondsSinceEpoch;
+  int jitter(int base) => (base + _random.nextInt(7) - 3).clamp(-88, -32);
   return <DiscoveredIotDevice>[
     DiscoveredIotDevice(
       id: 'ble-$ts-1',
@@ -480,7 +492,7 @@ List<DiscoveredIotDevice> discoverNearbyMockLocks() {
       serial: generateValidSerial(),
       model: LockModelType.uwbShackle,
       battery: 96,
-      rssi: -40,
+      rssi: jitter(-38),
       distanceLabel: '0.6m away',
     ),
     DiscoveredIotDevice(
@@ -489,8 +501,8 @@ List<DiscoveredIotDevice> discoverNearbyMockLocks() {
       serial: generateValidSerial(),
       model: LockModelType.bioPadlock,
       battery: 92,
-      rssi: -45,
-      distanceLabel: '1.1m away',
+      rssi: jitter(-48),
+      distanceLabel: '1.3m away',
     ),
     DiscoveredIotDevice(
       id: 'ble-$ts-3',
@@ -498,8 +510,8 @@ List<DiscoveredIotDevice> discoverNearbyMockLocks() {
       serial: generateValidSerial(),
       model: LockModelType.cargoScan,
       battery: 89,
-      rssi: -49,
-      distanceLabel: '1.6m away',
+      rssi: jitter(-58),
+      distanceLabel: '2.4m away',
     ),
     DiscoveredIotDevice(
       id: 'ble-$ts-4',
@@ -507,8 +519,8 @@ List<DiscoveredIotDevice> discoverNearbyMockLocks() {
       serial: generateValidSerial(),
       model: LockModelType.solarPadlock,
       battery: 100,
-      rssi: -52,
-      distanceLabel: '2.1m away',
+      rssi: jitter(-66),
+      distanceLabel: '3.6m away',
     ),
     DiscoveredIotDevice(
       id: 'ble-$ts-5',
@@ -516,8 +528,8 @@ List<DiscoveredIotDevice> discoverNearbyMockLocks() {
       serial: generateValidSerial(),
       model: LockModelType.titanVault,
       battery: 94,
-      rssi: -58,
-      distanceLabel: '2.8m away',
+      rssi: jitter(-74),
+      distanceLabel: '5.1m away',
     ),
     DiscoveredIotDevice(
       id: 'ble-$ts-6',
@@ -525,8 +537,8 @@ List<DiscoveredIotDevice> discoverNearbyMockLocks() {
       serial: generateValidSerial(),
       model: LockModelType.coreMini,
       battery: 84,
-      rssi: -63,
-      distanceLabel: '3.4m away',
+      rssi: jitter(-81),
+      distanceLabel: '6.8m away',
     ),
   ];
 }

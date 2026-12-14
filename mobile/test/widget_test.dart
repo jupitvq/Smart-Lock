@@ -102,6 +102,10 @@ void main() {
 
       expect(outdated.hasFirmwareUpdate, isTrue);
       expect(upToDate.hasFirmwareUpdate, isFalse);
+      expect(describeSignalQuality(-38), 'Excellent');
+      expect(describeSignalQuality(-58), 'Good');
+      expect(describeSignalQuality(-72), 'Fair');
+      expect(describeSignalQuality(-82), 'Weak');
     });
   });
 

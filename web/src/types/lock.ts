@@ -73,5 +73,6 @@ export interface NewLockInput {
   battery: number;
   model: LockModelId;
   zone?: string;
+  signalStrength?: number;
   features?: LockFeatures;
 }

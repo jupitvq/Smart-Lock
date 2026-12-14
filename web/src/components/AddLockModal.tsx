@@ -35,6 +35,7 @@ import {
   toaster,
 } from '@/components/ui';
 import {
+  describeSignalQuality,
   discoverNearbyMockDevices,
   LOCK_MODEL_LIST,
   LOCK_MODELS,
@@ -137,6 +138,7 @@ export function AddLockModal({
         status: 'locked',
         model: device.model,
         zone: 'Unassigned',
+        signalStrength: device.rssi,
       });
 
       setPairingDone(true);
@@ -494,12 +496,24 @@ export function AddLockModal({
                                             {device.serial}
                                           </Code>
                                           <HStack gap="1">
-                                            <Icon size="xs" color="green.11">
+                                            <Icon
+                                              size="xs"
+                                              color={
+                                                describeSignalQuality(
+                                                  device.rssi,
+                                                ).colorToken
+                                              }
+                                            >
                                               <Signal />
                                             </Icon>
                                             <Text fontSize="xs" color="fg.muted">
-                                              {device.rssi} dBm ·{' '}
-                                              {device.distanceLabel}
+                                              {device.rssi} dBm (
+                                              {
+                                                describeSignalQuality(
+                                                  device.rssi,
+                                                ).label
+                                              }
+                                              ) · {device.distanceLabel}
                                             </Text>
                                           </HStack>
                                           <Text fontSize="xs" color="fg.muted">

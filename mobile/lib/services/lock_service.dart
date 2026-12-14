@@ -136,7 +136,7 @@ class LockService {
     required LockModelType model,
     LockStatus status = LockStatus.locked,
     String zone = 'Unassigned',
-    int signalStrength = -48,
+    int? signalStrength,
   }) async {
     final payload = <String, dynamic>{
       'name': name.trim(),
@@ -146,7 +146,7 @@ class LockService {
       'model': model.id,
       'zone': zone.trim().isEmpty ? 'Unassigned' : zone.trim(),
       'firmware': model.firmware,
-      'signalStrength': signalStrength,
+      'signalStrength': signalStrength ?? generateRandomSignalStrength(),
       'features': model.defaultFeatures.toMap(),
       'updatedAt': FieldValue.serverTimestamp(),
     };

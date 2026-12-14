@@ -49,6 +49,7 @@ import {
   updateLockFeatures,
 } from '@/services/lockService';
 import {
+  describeSignalQuality,
   generateGuestPin,
   hasCapability,
   resolveLockModel,
@@ -316,11 +317,17 @@ export function LockDetailPage() {
                       {lock.serial}
                     </Code>
                     <HStack gap="1">
-                      <Icon size="xs" color="green.11">
+                      <Icon
+                        size="xs"
+                        color={
+                          describeSignalQuality(lock.signalStrength).colorToken
+                        }
+                      >
                         <Signal />
                       </Icon>
                       <Text fontSize="xs" color="fg.muted">
-                        {spec.protocol} · {lock.signalStrength} dBm
+                        {spec.protocol} · {lock.signalStrength} dBm (
+                        {describeSignalQuality(lock.signalStrength).label})
                       </Text>
                     </HStack>
                     <Text fontSize="xs" color="fg.muted">

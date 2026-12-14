@@ -310,14 +310,29 @@ class _AutoPairScreenState extends State<AutoPairScreen>
                           Icon(
                             Symbols.signal_cellular_alt_rounded,
                             size: 16,
-                            color: Theme.of(context).brightness ==
-                                    Brightness.dark
-                                ? SmartHomeColors.lockedDarkFg
-                                : SmartHomeColors.lockedLightFg,
+                            color: device.rssi >= -50
+                                ? (Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? SmartHomeColors.lockedDarkFg
+                                    : SmartHomeColors.lockedLightFg)
+                                : device.rssi >= -65
+                                    ? (Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? SmartHomeColors.seedDark
+                                        : SmartHomeColors.seedLight)
+                                    : device.rssi >= -75
+                                        ? (Theme.of(context).brightness ==
+                                                Brightness.dark
+                                            ? SmartHomeColors.unlockedDarkFg
+                                            : SmartHomeColors.unlockedLightFg)
+                                        : (Theme.of(context).brightness ==
+                                                Brightness.dark
+                                            ? SmartHomeColors.dangerDarkFg
+                                            : SmartHomeColors.dangerLightFg),
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            '${device.rssi} dBm · ${device.distanceLabel}',
+                            '${device.rssi} dBm (${describeSignalQuality(device.rssi)}) · ${device.distanceLabel}',
                             style: textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),

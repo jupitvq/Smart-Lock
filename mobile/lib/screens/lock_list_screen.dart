@@ -199,9 +199,13 @@ class _LockListScreenState extends State<LockListScreen> {
       );
     }
 
+    final fwUpdateLocks =
+        allLocks.where((lock) => lock.hasFirmwareUpdate).toList();
+
     final zones = <String>[
       'All',
       'Low battery',
+      if (fwUpdateLocks.isNotEmpty) 'FW updates',
       ...{for (final l in allLocks) l.zone},
     ];
     final effectiveZone =
@@ -220,8 +224,11 @@ class _LockListScreenState extends State<LockListScreen> {
     final filteredLocks = allLocks.where((lock) {
       if (effectiveZone == 'Low battery' && !lock.isLowBattery) {
         return false;
+      } else if (effectiveZone == 'FW updates' && !lock.hasFirmwareUpdate) {
+        return false;
       } else if (effectiveZone != 'All' &&
           effectiveZone != 'Low battery' &&
+          effectiveZone != 'FW updates' &&
           lock.zone != effectiveZone) {
         return false;
       }
@@ -244,16 +251,16 @@ class _LockListScreenState extends State<LockListScreen> {
           final isWide = constraints.maxWidth >= 580;
           final gridDelegate = isWide
               ? const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 235,
+                  maxCrossAxisExtent: 245,
                   mainAxisSpacing: 10,
                   crossAxisSpacing: 10,
-                  mainAxisExtent: 124,
+                  mainAxisExtent: 140,
                 )
               : const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
                   mainAxisSpacing: 10,
                   crossAxisSpacing: 10,
-                  mainAxisExtent: 124,
+                  mainAxisExtent: 140,
                 );
 
           return CustomScrollView(
@@ -308,6 +315,19 @@ class _LockListScreenState extends State<LockListScreen> {
 
                     if (lowBatteryLocks.isNotEmpty) ...[
                       _LowBatteryAlertStrip(lowBatteryLocks: lowBatteryLocks),
+                      const SizedBox(height: 10),
+                    ],
+
+                    if (fwUpdateLocks.isNotEmpty) ...[
+                      _FirmwareUpdateNoticeStrip(
+                        count: fwUpdateLocks.length,
+                        active: effectiveZone == 'FW updates',
+                        onTap: () => setState(() {
+                          _selectedZone = effectiveZone == 'FW updates'
+                              ? 'All'
+                              : 'FW updates';
+                        }),
+                      ),
                       const SizedBox(height: 10),
                     ],
 
@@ -658,6 +678,74 @@ class _LowBatteryAlertStrip extends StatelessWidget {
   }
 }
 
+class _FirmwareUpdateNoticeStrip extends StatelessWidget {
+  const _FirmwareUpdateNoticeStrip({
+    required this.count,
+    required this.active,
+    required this.onTap,
+  });
+
+  final int count;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent =
+        isDark ? SmartHomeColors.seedDark : SmartHomeColors.seedLight;
+    final bgColor = isDark
+        ? SmartHomeColors.lockedTileDarkBg
+        : SmartHomeColors.lockedTileLightBg;
+    final borderColor = isDark
+        ? SmartHomeColors.lockedTileDarkBorder
+        : SmartHomeColors.lockedTileLightBorder;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: borderColor),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Symbols.system_update_alt_rounded,
+              size: 17,
+              color: accent,
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                '$count ${count == 1 ? 'padlock needs a' : 'padlocks have'} firmware update',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: accent,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+            ),
+            Text(
+              active ? 'Show all' : 'Filter',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: accent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _CompactPadlockTile extends StatelessWidget {
   const _CompactPadlockTile({
     required this.lock,
@@ -729,6 +817,23 @@ class _CompactPadlockTile extends StatelessWidget {
     final Color toggleFg = isLocked
         ? (isDark ? const Color(0xFF0F1117) : Colors.white)
         : colorScheme.onSurfaceVariant;
+
+    final Color signalColor = lock.signalStrength >= -50
+        ? (isDark
+            ? SmartHomeColors.lockedDarkFg
+            : SmartHomeColors.lockedLightFg)
+        : lock.signalStrength >= -65
+            ? (isDark ? SmartHomeColors.seedDark : SmartHomeColors.seedLight)
+            : lock.signalStrength >= -75
+                ? (isDark
+                    ? SmartHomeColors.unlockedDarkFg
+                    : SmartHomeColors.unlockedLightFg)
+                : (isDark
+                    ? SmartHomeColors.dangerDarkFg
+                    : SmartHomeColors.dangerLightFg);
+
+    final Color fwAccent =
+        isDark ? SmartHomeColors.seedDark : SmartHomeColors.seedLight;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
@@ -831,7 +936,7 @@ class _CompactPadlockTile extends StatelessWidget {
                   ],
                 ),
 
-                // Middle: name + model/zone
+                // Middle: name + model/zone + optional firmware note
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
@@ -855,21 +960,76 @@ class _CompactPadlockTile extends StatelessWidget {
                         fontSize: 11,
                       ),
                     ),
+                    if (lock.hasFirmwareUpdate) ...[
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Icon(
+                            Symbols.system_update_alt_rounded,
+                            size: 11.5,
+                            color: fwAccent,
+                          ),
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: Text(
+                              'Update ${lock.model.latestFirmware} available',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.labelSmall?.copyWith(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: fwAccent,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
 
-                // Footer: serial + battery pill (red < 20%)
+                // Footer: serial + varied signal + battery pill (red < 20%)
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      lock.serial,
-                      style: textTheme.bodySmall?.copyWith(
-                        fontSize: 10.5,
-                        color: colorScheme.onSurfaceVariant,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              lock.serial,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.bodySmall?.copyWith(
+                                fontSize: 10,
+                                color: colorScheme.onSurfaceVariant,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Icon(
+                            Symbols.signal_cellular_alt_rounded,
+                            size: 11.5,
+                            color: signalColor,
+                          ),
+                          const SizedBox(width: 1),
+                          Text(
+                            '${lock.signalStrength}',
+                            style: textTheme.labelSmall?.copyWith(
+                              fontSize: 10,
+                              color: signalColor,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    const SizedBox(width: 4),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 6,

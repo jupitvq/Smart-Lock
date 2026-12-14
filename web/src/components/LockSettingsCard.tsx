@@ -9,6 +9,7 @@ import {
   Save,
   Settings,
   ShieldCheck,
+  Square,
   Stethoscope,
   Trash2,
 } from 'lucide-react';
@@ -31,6 +32,7 @@ import {
 } from '@/components/ui';
 import { useCooldown } from '@/hooks/useCooldown';
 import {
+  describeSignalQuality,
   isFirmwareUpdateAvailable,
   resolveLockModel,
   SITE_ZONE_PRESETS,
@@ -77,7 +79,11 @@ export function LockSettingsCard({ lock, onDeleted }: LockSettingsCardProps) {
   // Hardware maintenance state
   const [runningDiag, setRunningDiag] = useState(false);
   const [diagResult, setDiagResult] = useState<DiagnosticResult | null>(null);
-  const [recharging, setRecharging] = useState(false);
+  const [charging, setCharging] = useState(false);
+  const [chargingLevel, setChargingLevel] = useState(lock.battery);
+  const chargingTimerRef = useRef<number | null>(null);
+  const chargingLevelRef = useRef(lock.battery);
+  const lastSyncedBatteryRef = useRef(lock.battery);
 
   // Unpair confirmation dialog
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -88,6 +94,10 @@ export function LockSettingsCard({ lock, onDeleted }: LockSettingsCardProps) {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      if (chargingTimerRef.current !== null) {
+        window.clearInterval(chargingTimerRef.current);
+        chargingTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -100,6 +110,14 @@ export function LockSettingsCard({ lock, onDeleted }: LockSettingsCardProps) {
     setZoneInput(lock.zone);
   }, [lock.zone]);
 
+  useEffect(() => {
+    if (!charging) {
+      setChargingLevel(lock.battery);
+      chargingLevelRef.current = lock.battery;
+      lastSyncedBatteryRef.current = lock.battery;
+    }
+  }, [lock.battery, charging]);
+
   const updateAvailable = isFirmwareUpdateAvailable(
     lock.firmware,
     spec.latestFirmware,
@@ -111,7 +129,6 @@ export function LockSettingsCard({ lock, onDeleted }: LockSettingsCardProps) {
 
   const checkCd = getRemaining('fw-check');
   const diagCd = getRemaining('diag');
-  const rechargeCd = getRemaining('recharge');
 
   async function handleSaveConfig(e: React.FormEvent) {
     e.preventDefault();
@@ -235,18 +252,13 @@ export function LockSettingsCard({ lock, onDeleted }: LockSettingsCardProps) {
     if (!mountedRef.current) return;
 
     const voltage = (3.2 + (lock.battery / 100) * 1.0).toFixed(2);
-    const rssiQuality =
-      lock.signalStrength >= -50
-        ? 'Excellent'
-        : lock.signalStrength >= -65
-          ? 'Good'
-          : 'Fair';
+    const sigQuality = describeSignalQuality(lock.signalStrength);
 
     setDiagResult({
       checkedAt: new Date().toLocaleTimeString(),
       voltage: `${voltage}V (${lock.battery}%)`,
       solenoid: 'Nominal · 18ms response',
-      radio: `${lock.signalStrength} dBm (${rssiQuality})`,
+      radio: `${lock.signalStrength} dBm (${sigQuality.label})`,
       secureElement: 'AES-256-GCM · Verified',
     });
     setRunningDiag(false);
@@ -259,31 +271,86 @@ export function LockSettingsCard({ lock, onDeleted }: LockSettingsCardProps) {
     });
   }
 
-  async function handleSimulateRecharge() {
-    if (recharging || rechargeCd > 0 || lock.battery >= 100) return;
-    setRecharging(true);
-    try {
-      await updateLockConfig(lock.id, { battery: 100 });
-      if (!mountedRef.current) return;
-      startCooldown('recharge', 5);
-      toaster.create({
-        type: 'success',
-        title: 'Battery recharged to 100%',
-        description: `Simulated USB-C / cell swap synced for "${lock.name}".`,
-        closable: true,
-      });
-    } catch (err) {
-      if (!mountedRef.current) return;
-      toaster.create({
-        type: 'error',
-        title: 'Battery sync failed',
-        description:
-          err instanceof Error ? err.message : 'Unable to update battery.',
-        closable: true,
-      });
-    } finally {
-      if (mountedRef.current) setRecharging(false);
+  function stopChargingTimer() {
+    if (chargingTimerRef.current !== null) {
+      window.clearInterval(chargingTimerRef.current);
+      chargingTimerRef.current = null;
     }
+  }
+
+  async function handleToggleCharging() {
+    if (charging) {
+      stopChargingTimer();
+      setCharging(false);
+      const finalLevel = chargingLevelRef.current;
+      try {
+        if (finalLevel !== lastSyncedBatteryRef.current) {
+          await updateLockConfig(lock.id, { battery: finalLevel });
+          lastSyncedBatteryRef.current = finalLevel;
+        }
+        if (mountedRef.current) {
+          toaster.create({
+            type: 'info',
+            title: `Charging paused at ${finalLevel}%`,
+            description: `Battery level synced for "${lock.name}".`,
+            closable: true,
+          });
+        }
+      } catch (err) {
+        if (mountedRef.current) {
+          toaster.create({
+            type: 'error',
+            title: 'Battery sync failed',
+            description:
+              err instanceof Error ? err.message : 'Unable to save battery.',
+            closable: true,
+          });
+        }
+      }
+      return;
+    }
+
+    if (lock.battery >= 100) return;
+
+    const startLevel = lock.battery;
+    chargingLevelRef.current = startLevel;
+    lastSyncedBatteryRef.current = startLevel;
+    setChargingLevel(startLevel);
+    setCharging(true);
+
+    chargingTimerRef.current = window.setInterval(() => {
+      if (!mountedRef.current) {
+        stopChargingTimer();
+        return;
+      }
+
+      const prev = chargingLevelRef.current;
+      const next = Math.min(100, prev + 2);
+      chargingLevelRef.current = next;
+      setChargingLevel(next);
+
+      const crossedLowThreshold = prev < 20 && next >= 20;
+      const hitCheckpoint = next - lastSyncedBatteryRef.current >= 10;
+      const reachedFull = next >= 100;
+
+      if (crossedLowThreshold || hitCheckpoint || reachedFull) {
+        lastSyncedBatteryRef.current = next;
+        updateLockConfig(lock.id, { battery: next }).catch(() => {
+          // Next checkpoint or stop will retry sync
+        });
+      }
+
+      if (reachedFull) {
+        stopChargingTimer();
+        setCharging(false);
+        toaster.create({
+          type: 'success',
+          title: 'Battery fully charged (100%)',
+          description: `"${lock.name}" finished charging and synced across devices.`,
+          closable: true,
+        });
+      }
+    }, 280);
   }
 
   async function handleConfirmDelete() {
@@ -595,20 +662,19 @@ export function LockSettingsCard({ lock, onDeleted }: LockSettingsCardProps) {
                 <Button
                   type="button"
                   size="sm"
-                  variant="outline"
-                  colorPalette="green"
-                  loading={recharging}
-                  disabled={recharging || rechargeCd > 0 || lock.battery >= 100}
-                  onClick={handleSimulateRecharge}
+                  variant={charging ? 'solid' : 'outline'}
+                  colorPalette={charging ? 'amber' : 'green'}
+                  disabled={!charging && lock.battery >= 100}
+                  onClick={handleToggleCharging}
                 >
                   <Icon size="xs">
-                    <BatteryCharging />
+                    {charging ? <Square /> : <BatteryCharging />}
                   </Icon>
-                  {lock.battery >= 100
-                    ? 'Battery Full (100%)'
-                    : rechargeCd > 0
-                      ? `Recharged (${rechargeCd}s)`
-                      : 'Simulate Recharge (100%)'}
+                  {charging
+                    ? `Stop Charging (${chargingLevel}%)`
+                    : lock.battery >= 100
+                      ? 'Battery Full (100%)'
+                      : 'Simulate Charging'}
                 </Button>
               </HStack>
 
@@ -617,6 +683,7 @@ export function LockSettingsCard({ lock, onDeleted }: LockSettingsCardProps) {
                 size="sm"
                 variant="outline"
                 colorPalette="red"
+                disabled={charging}
                 onClick={() => setDeleteDialogOpen(true)}
               >
                 <Icon size="xs">
@@ -625,6 +692,44 @@ export function LockSettingsCard({ lock, onDeleted }: LockSettingsCardProps) {
                 Unpair Padlock
               </Button>
             </Flex>
+
+            {charging && (
+              <Box
+                mt="3.5"
+                p="3.5"
+                borderRadius="l2"
+                bg="green.subtle.bg"
+                borderWidth="1px"
+                borderColor="green.surface.border"
+              >
+                <Progress.Root
+                  value={chargingLevel}
+                  min={0}
+                  max={100}
+                  size="sm"
+                  colorPalette="green"
+                >
+                  <Flex justify="space-between" align="center" mb="1.5">
+                    <Progress.Label>
+                      <HStack gap="1.5">
+                        <Icon size="xs" color="green.11">
+                          <BatteryCharging />
+                        </Icon>
+                        <Text fontSize="xs" fontWeight="semibold" color="green.11">
+                          Charging padlock via USB-C / Solar trickle...
+                        </Text>
+                      </HStack>
+                    </Progress.Label>
+                    <Text fontSize="xs" fontWeight="semibold" color="green.11">
+                      {chargingLevel}%
+                    </Text>
+                  </Flex>
+                  <Progress.Track>
+                    <Progress.Range />
+                  </Progress.Track>
+                </Progress.Root>
+              </Box>
+            )}
 
             {diagResult && (
               <Box
