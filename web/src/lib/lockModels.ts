@@ -270,8 +270,7 @@ export function hasCapability(
 
 export interface DiscoveredBleDevice {
   id: string;
-  suggestedName: string;
-  zone: string;
+  factoryName: string;
   serial: string;
   model: LockModelId;
   battery: number;
@@ -290,57 +289,52 @@ export function generateGuestPin(): string {
 
 export function discoverNearbyMockDevices(): DiscoveredBleDevice[] {
   const presets: Array<{
-    suggestedName: string;
-    zone: string;
     model: LockModelId;
     battery: number;
     rssi: number;
     distanceLabel: string;
   }> = [
     {
-      suggestedName: 'East Warehouse Gate',
-      zone: 'Warehouse',
       model: 'uwb-shackle',
-      battery: 95,
+      battery: 96,
       rssi: -40,
-      distanceLabel: '0.7m away',
+      distanceLabel: '0.6m away',
     },
     {
-      suggestedName: 'Freight Trailer #12',
-      zone: 'Loading Dock',
+      model: 'bio-padlock',
+      battery: 92,
+      rssi: -45,
+      distanceLabel: '1.1m away',
+    },
+    {
       model: 'cargo-scan',
-      battery: 88,
-      rssi: -46,
-      distanceLabel: '1.4m away',
+      battery: 89,
+      rssi: -49,
+      distanceLabel: '1.6m away',
     },
     {
-      suggestedName: 'South Perimeter Fence',
-      zone: 'Perimeter',
       model: 'solar-padlock',
       battery: 100,
-      rssi: -49,
-      distanceLabel: '2.0m away',
+      rssi: -52,
+      distanceLabel: '2.1m away',
     },
     {
-      suggestedName: 'Fuel Tank Enclosure',
-      zone: 'Utility',
       model: 'titan-vault',
-      battery: 91,
-      rssi: -57,
-      distanceLabel: '3.1m away',
+      battery: 94,
+      rssi: -58,
+      distanceLabel: '2.8m away',
     },
     {
-      suggestedName: 'Parts Cabinet Locker',
-      zone: 'Workshop',
       model: 'core-mini',
-      battery: 74,
-      rssi: -64,
-      distanceLabel: '4.2m away',
+      battery: 84,
+      rssi: -63,
+      distanceLabel: '3.4m away',
     },
   ];
 
   return presets.map((item, idx) => ({
     id: `ble-${Date.now()}-${idx}`,
+    factoryName: LOCK_MODELS[item.model].name,
     ...item,
     serial: generateRandomSerial(),
   }));

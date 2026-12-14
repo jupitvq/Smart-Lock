@@ -66,8 +66,9 @@ void main() {
       );
 
       final discovered = discoverNearbyMockLocks();
-      expect(discovered.length, 5);
+      expect(discovered.length, 6);
       for (final d in discovered) {
+        expect(d.factoryName, d.model.displayName);
         expect(RegExp(r'^LK[0-9]{6}$').hasMatch(d.serial), isTrue);
       }
     });

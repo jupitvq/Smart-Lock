@@ -41,7 +41,7 @@ function mapLock(id: string, data: LockFirestoreData): SmartLock {
     status: data.status,
     battery: data.battery,
     model: spec.id,
-    zone: data.zone || data.room || 'Warehouse',
+    zone: data.zone || data.room || 'Unassigned',
     firmware: data.firmware || spec.firmware,
     signalStrength:
       typeof data.signalStrength === 'number' ? data.signalStrength : -52,
@@ -169,7 +169,7 @@ export async function createLock(input: NewLockInput): Promise<string> {
     status: input.status,
     battery: input.battery,
     model: spec.id,
-    zone: input.zone?.trim() || 'Warehouse',
+    zone: input.zone?.trim() || 'Unassigned',
     firmware: spec.firmware,
     signalStrength: -48,
     features: {

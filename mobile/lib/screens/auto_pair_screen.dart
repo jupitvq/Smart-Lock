@@ -79,7 +79,7 @@ class _AutoPairScreenState extends State<AutoPairScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Paired ${device.suggestedName} (${device.model.displayName})!',
+            'Paired ${device.factoryName} (${device.serial})',
           ),
         ),
       );
@@ -157,14 +157,14 @@ class _AutoPairScreenState extends State<AutoPairScreen>
                 const SizedBox(height: 14),
                 Text(
                   _scanning
-                      ? 'Scanning Nearby Smart Locks...'
-                      : '${_discovered.length} Devices Ready to Pair',
+                      ? 'Searching for New Padlocks...'
+                      : '${_discovered.length} New Padlocks Ready to Pair',
                   style: textTheme.titleLarge,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Zero-touch pairing via BLE 5.3, Matter, UWB & LoRaWAN beacons',
+                  'Unpaired factory padlocks broadcasting BLE 5.3, Matter, UWB & LoRaWAN beacons',
                   style: textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -197,7 +197,7 @@ class _AutoPairScreenState extends State<AutoPairScreen>
         Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 10),
           child: Text(
-            'Nearby Beacons',
+            'Factory-New Padlocks Nearby',
             style: textTheme.titleSmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
@@ -240,17 +240,53 @@ class _AutoPairScreenState extends State<AutoPairScreen>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  device.suggestedName,
-                                  style: textTheme.titleMedium?.copyWith(
-                                    fontSize: 15,
-                                  ),
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        device.model.displayName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: textTheme.titleMedium?.copyWith(
+                                          fontSize: 15,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: (Theme.of(context).brightness ==
+                                                    Brightness.dark
+                                                ? SmartHomeColors.lockedDarkBg
+                                                : SmartHomeColors.lockedLightBg),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        'New',
+                                        style: textTheme.labelSmall?.copyWith(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: Theme.of(context).brightness ==
+                                                  Brightness.dark
+                                              ? SmartHomeColors.lockedDarkFg
+                                              : SmartHomeColors.lockedLightFg,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                                 Text(
-                                  '${device.model.displayName} · ${device.model.protocol}',
+                                  '${device.model.tier} · ${device.model.protocol} · ${device.model.firmware}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: textTheme.bodySmall?.copyWith(
                                     color: colorScheme.primary,
                                     fontWeight: FontWeight.w500,
+                                    fontSize: 11.5,
                                   ),
                                 ),
                               ],
@@ -400,11 +436,11 @@ class _PairingHandshakeSheetState extends State<_PairingHandshakeSheet> {
       setState(() => _step = 2);
 
       await widget.lockService.createLock(
-        name: widget.device.suggestedName,
+        name: widget.device.factoryName,
         serial: widget.device.serial,
         battery: widget.device.battery,
         model: widget.device.model,
-        zone: widget.device.zone,
+        zone: 'Unassigned',
         signalStrength: widget.device.rssi,
       );
 
@@ -472,8 +508,8 @@ class _PairingHandshakeSheetState extends State<_PairingHandshakeSheet> {
             _error != null
                 ? 'Pairing Failed'
                 : _done
-                    ? 'Device Paired!'
-                    : 'Pairing ${widget.device.suggestedName}',
+                    ? 'Padlock Paired!'
+                    : 'Pairing ${widget.device.factoryName}',
             style: textTheme.titleLarge,
             textAlign: TextAlign.center,
           ),
@@ -481,7 +517,7 @@ class _PairingHandshakeSheetState extends State<_PairingHandshakeSheet> {
           Text(
             _error ??
                 (_done
-                    ? '${widget.device.model.displayName} is now synced to your padlock fleet.'
+                    ? 'Paired with factory defaults. Rename or set a site zone anytime in Device Settings.'
                     : _steps[_step]),
             style: textTheme.bodyMedium?.copyWith(
               color: colorScheme.onSurfaceVariant,
@@ -519,18 +555,19 @@ class _ManualModelAddSheet extends StatefulWidget {
 
 class _ManualModelAddSheetState extends State<_ManualModelAddSheet> {
   final _formKey = GlobalKey<FormState>();
-  final _nameCtrl = TextEditingController();
-  final _zoneCtrl = TextEditingController(text: 'Warehouse');
+  final _nameCtrl = TextEditingController(
+    text: LockModelType.uwbShackle.displayName,
+  );
   final _serialCtrl = TextEditingController(text: generateValidSerial());
   final _batteryCtrl = TextEditingController(text: '100');
   LockModelType _model = LockModelType.uwbShackle;
+  bool _nameTouched = false;
   bool _saving = false;
   String? _error;
 
   @override
   void dispose() {
     _nameCtrl.dispose();
-    _zoneCtrl.dispose();
     _serialCtrl.dispose();
     _batteryCtrl.dispose();
     super.dispose();
@@ -548,7 +585,7 @@ class _ManualModelAddSheetState extends State<_ManualModelAddSheet> {
         serial: _serialCtrl.text,
         battery: int.parse(_batteryCtrl.text.trim()),
         model: _model,
-        zone: _zoneCtrl.text,
+        zone: 'Unassigned',
       );
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
@@ -594,7 +631,12 @@ class _ManualModelAddSheetState extends State<_ManualModelAddSheet> {
                   label: Text('${m.displayName} (${m.tier})'),
                   onSelected: _saving
                       ? null
-                      : (_) => setState(() => _model = m),
+                      : (_) => setState(() {
+                            _model = m;
+                            if (!_nameTouched) {
+                              _nameCtrl.text = m.displayName;
+                            }
+                          }),
                 );
               }).toList(),
             ),
@@ -635,12 +677,14 @@ class _ManualModelAddSheetState extends State<_ManualModelAddSheet> {
             ],
             TextFormField(
               controller: _nameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Padlock Name',
-                hintText: 'e.g., Warehouse Gate',
+              onChanged: (_) => _nameTouched = true,
+              decoration: InputDecoration(
+                labelText: 'Device Name',
+                hintText: _model.displayName,
+                helperText: 'Defaults to factory product name (rename anytime in Settings)',
               ),
               validator: (v) => (v == null || v.trim().isEmpty)
-                  ? 'Padlock name is required.'
+                  ? 'Device name is required.'
                   : null,
             ),
             const SizedBox(height: 12),
@@ -676,14 +720,6 @@ class _ManualModelAddSheetState extends State<_ManualModelAddSheet> {
                   ),
                 ),
               ],
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _zoneCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Site / Zone',
-                hintText: 'e.g., Warehouse, Loading Dock',
-              ),
             ),
             const SizedBox(height: 18),
             SizedBox(

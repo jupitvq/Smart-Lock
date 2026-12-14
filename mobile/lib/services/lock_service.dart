@@ -135,7 +135,7 @@ class LockService {
     required int battery,
     required LockModelType model,
     LockStatus status = LockStatus.locked,
-    String zone = 'Warehouse',
+    String zone = 'Unassigned',
     int signalStrength = -48,
   }) async {
     final payload = <String, dynamic>{
@@ -144,7 +144,7 @@ class LockService {
       'status': status.value,
       'battery': battery.clamp(0, 100),
       'model': model.id,
-      'zone': zone.trim().isEmpty ? 'Warehouse' : zone.trim(),
+      'zone': zone.trim().isEmpty ? 'Unassigned' : zone.trim(),
       'firmware': model.firmware,
       'signalStrength': signalStrength,
       'features': model.defaultFeatures.toMap(),

@@ -75,7 +75,7 @@ export function AddLockModal({
   const [activeTab, setActiveTab] = useState<'pair' | 'manual'>(defaultTab);
   const [values, setValues] = useState<AddLockFormValues>(INITIAL_VALUES);
   const [selectedModel, setSelectedModel] = useState<LockModelId>('uwb-shackle');
-  const [zone, setZone] = useState('Warehouse');
+  const [nameTouched, setNameTouched] = useState(false);
   const [errors, setErrors] = useState<AddLockValidationErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -91,9 +91,12 @@ export function AddLockModal({
   useEffect(() => {
     if (open) {
       setActiveTab(defaultTab);
-      setValues(INITIAL_VALUES);
       setSelectedModel('uwb-shackle');
-      setZone('Warehouse');
+      setValues({
+        ...INITIAL_VALUES,
+        name: LOCK_MODELS['uwb-shackle'].name,
+      });
+      setNameTouched(false);
       setErrors({});
       setSubmitError(null);
       setSubmitting(false);
@@ -128,19 +131,19 @@ export function AddLockModal({
       setPairingStep(2);
 
       await createLock({
-        name: device.suggestedName,
+        name: device.factoryName,
         serial: device.serial,
         battery: device.battery,
         status: 'locked',
         model: device.model,
-        zone: device.zone,
+        zone: 'Unassigned',
       });
 
       setPairingDone(true);
       toaster.create({
         type: 'success',
-        title: `Paired ${device.suggestedName}`,
-        description: `${LOCK_MODELS[device.model].name} (${device.serial}) synced to Firestore.`,
+        title: `Paired ${device.factoryName}`,
+        description: `Factory-new padlock (${device.serial}) paired. You can rename or assign a zone anytime in Settings.`,
         closable: true,
       });
       await new Promise((r) => window.setTimeout(r, 550));
@@ -160,13 +163,13 @@ export function AddLockModal({
 
   const handleCustomizeDiscovered = (device: DiscoveredBleDevice) => {
     setValues({
-      name: device.suggestedName,
+      name: device.factoryName,
       serial: device.serial,
       battery: String(device.battery),
       status: 'locked',
     });
     setSelectedModel(device.model);
-    setZone(device.zone);
+    setNameTouched(false);
     setErrors({});
     setSubmitError(null);
     setActiveTab('manual');
@@ -205,12 +208,12 @@ export function AddLockModal({
         battery: Number(values.battery.trim()),
         status: values.status,
         model: selectedModel,
-        zone: zone.trim() || 'Warehouse',
+        zone: 'Unassigned',
       });
       toaster.create({
         type: 'success',
-        title: `Added ${values.name.trim()}`,
-        description: `${LOCK_MODELS[selectedModel].name} (${values.serial.trim()}) is now online.`,
+        title: `Registered ${values.name.trim()}`,
+        description: `${LOCK_MODELS[selectedModel].name} (${values.serial.trim()}) paired with factory defaults.`,
         closable: true,
       });
       onClose();
@@ -342,12 +345,12 @@ export function AddLockModal({
                             <Stack gap="1">
                               <Text fontWeight="semibold" fontSize="md">
                                 {pairingDone
-                                  ? `Paired ${pairingDevice.suggestedName}!`
-                                  : `Pairing ${pairingDevice.suggestedName}`}
+                                  ? `Paired ${pairingDevice.factoryName}!`
+                                  : `Pairing ${pairingDevice.factoryName}`}
                               </Text>
                               <Text fontSize="xs" color="fg.muted">
                                 {pairingDone
-                                  ? 'Device synced to Firestore and ready to control.'
+                                  ? 'Factory padlock synced — rename or assign a site zone anytime in Device Settings.'
                                   : PAIRING_STEPS[pairingStep]}
                               </Text>
                             </Stack>
@@ -406,11 +409,11 @@ export function AddLockModal({
                                 color="indigo.12"
                               >
                                 {scanning
-                                  ? 'Scanning BLE 5.3 / Matter / UWB...'
-                                  : `${discovered.length} smart locks detected nearby`}
+                                  ? 'Scanning for new padlocks in pairing mode...'
+                                  : `${discovered.length} factory-new padlocks nearby`}
                               </Text>
                               <Text fontSize="xs" color="fg.muted">
-                                One-tap zero-touch pairing with AES-256 handshake
+                                Unpaired smart padlocks broadcasting default product beacons
                               </Text>
                             </Stack>
                           </HStack>
@@ -460,16 +463,27 @@ export function AddLockModal({
                                             fontSize="sm"
                                             fontWeight="semibold"
                                           >
-                                            {device.suggestedName}
+                                            {spec.name}
                                           </Text>
                                           <Badge
                                             size="sm"
                                             variant="subtle"
-                                            colorPalette="indigo"
+                                            colorPalette={spec.badgeColor}
                                           >
-                                            {spec.name}
+                                            {spec.tier}
+                                          </Badge>
+                                          <Badge
+                                            size="sm"
+                                            variant="outline"
+                                            colorPalette="green"
+                                          >
+                                            Factory New
                                           </Badge>
                                         </HStack>
+
+                                        <Text fontSize="xs" color="fg.muted">
+                                          {spec.protocol} · FW {spec.firmware}
+                                        </Text>
 
                                         <HStack
                                           gap="2.5"
@@ -558,14 +572,18 @@ export function AddLockModal({
                           value={selectedModel}
                           onValueChange={(details) => {
                             if (details.value && details.value in LOCK_MODELS) {
-                              setSelectedModel(details.value as LockModelId);
+                              const nextModel = details.value as LockModelId;
+                              setSelectedModel(nextModel);
+                              if (!nameTouched) {
+                                updateField('name', LOCK_MODELS[nextModel].name);
+                              }
                             }
                           }}
                           size="md"
                           disabled={submitting}
                         >
                           <RadioCardGroup.Label>
-                            Hardware Model (Each model has different smart features)
+                            Select Padlock Product Model
                           </RadioCardGroup.Label>
                           <Grid columns={{ base: 1, sm: 2 }} gap="2.5" w="full">
                             {LOCK_MODEL_LIST.map((spec) => (
@@ -632,36 +650,28 @@ export function AddLockModal({
                           </HStack>
                         </Box>
 
-                        <Grid columns={{ base: 1, sm: 2 }} gap="3.5" w="full">
-                          <Field.Root invalid={Boolean(errors.name)} required>
-                            <Field.Label>Lock Name</Field.Label>
-                            <Input
-                              id="lock-name"
-                              type="text"
-                              placeholder="e.g., Warehouse Gate"
-                              value={values.name}
-                              onChange={(e) =>
-                                updateField('name', e.target.value)
-                              }
-                              disabled={submitting}
-                            />
-                            {errors.name && (
-                              <Field.ErrorText>{errors.name}</Field.ErrorText>
-                            )}
-                          </Field.Root>
-
-                          <Field.Root>
-                            <Field.Label>Site / Zone</Field.Label>
-                            <Input
-                              id="lock-zone"
-                              type="text"
-                              placeholder="e.g., Warehouse, Loading Dock"
-                              value={zone}
-                              onChange={(e) => setZone(e.target.value)}
-                              disabled={submitting}
-                            />
-                          </Field.Root>
-                        </Grid>
+                        <Field.Root invalid={Boolean(errors.name)} required>
+                          <Field.Label>Device Name</Field.Label>
+                          <Input
+                            id="lock-name"
+                            type="text"
+                            placeholder={activeSpec.name}
+                            value={values.name}
+                            onChange={(e) => {
+                              setNameTouched(true);
+                              updateField('name', e.target.value);
+                            }}
+                            disabled={submitting}
+                          />
+                          {errors.name ? (
+                            <Field.ErrorText>{errors.name}</Field.ErrorText>
+                          ) : (
+                            <Field.HelperText>
+                              Defaults to the factory product name. You can
+                              rename or assign a zone later in Settings.
+                            </Field.HelperText>
+                          )}
+                        </Field.Root>
 
                         <Grid columns={{ base: 1, sm: 2 }} gap="3.5" w="full">
                           <Field.Root invalid={Boolean(errors.serial)} required>

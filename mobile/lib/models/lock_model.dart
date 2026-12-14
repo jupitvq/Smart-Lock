@@ -383,7 +383,7 @@ class SmartLock {
     required this.battery,
     required this.updatedAt,
     this.model = LockModelType.coreMini,
-    this.zone = 'Warehouse',
+    this.zone = 'Unassigned',
     this.firmware = 'v2.1.4',
     this.signalStrength = -52,
     this.guestPin,
@@ -430,7 +430,7 @@ class SmartLock {
       model: model,
       zone: (data['zone'] as String?) ??
           (data['room'] as String?) ??
-          'Warehouse',
+          'Unassigned',
       firmware: (data['firmware'] as String?) ?? model.firmware,
       signalStrength: (data['signalStrength'] as num?)?.round() ?? -52,
       guestPin: data['guestPin'] as String?,
@@ -443,8 +443,7 @@ class SmartLock {
 class DiscoveredIotDevice {
   const DiscoveredIotDevice({
     required this.id,
-    required this.suggestedName,
-    required this.zone,
+    required this.factoryName,
     required this.serial,
     required this.model,
     required this.battery,
@@ -453,8 +452,7 @@ class DiscoveredIotDevice {
   });
 
   final String id;
-  final String suggestedName;
-  final String zone;
+  final String factoryName;
   final String serial;
   final LockModelType model;
   final int battery;
@@ -474,56 +472,61 @@ String generateGuestOtpPin() {
 }
 
 List<DiscoveredIotDevice> discoverNearbyMockLocks() {
+  final ts = DateTime.now().millisecondsSinceEpoch;
   return <DiscoveredIotDevice>[
     DiscoveredIotDevice(
-      id: 'ble-${DateTime.now().millisecondsSinceEpoch}-1',
-      suggestedName: 'East Warehouse Gate',
-      zone: 'Warehouse',
+      id: 'ble-$ts-1',
+      factoryName: LockModelType.uwbShackle.displayName,
       serial: generateValidSerial(),
       model: LockModelType.uwbShackle,
-      battery: 95,
+      battery: 96,
       rssi: -40,
-      distanceLabel: '0.7m away',
+      distanceLabel: '0.6m away',
     ),
     DiscoveredIotDevice(
-      id: 'ble-${DateTime.now().millisecondsSinceEpoch}-2',
-      suggestedName: 'Freight Trailer #12',
-      zone: 'Loading Dock',
+      id: 'ble-$ts-2',
+      factoryName: LockModelType.bioPadlock.displayName,
+      serial: generateValidSerial(),
+      model: LockModelType.bioPadlock,
+      battery: 92,
+      rssi: -45,
+      distanceLabel: '1.1m away',
+    ),
+    DiscoveredIotDevice(
+      id: 'ble-$ts-3',
+      factoryName: LockModelType.cargoScan.displayName,
       serial: generateValidSerial(),
       model: LockModelType.cargoScan,
-      battery: 88,
-      rssi: -46,
-      distanceLabel: '1.4m away',
+      battery: 89,
+      rssi: -49,
+      distanceLabel: '1.6m away',
     ),
     DiscoveredIotDevice(
-      id: 'ble-${DateTime.now().millisecondsSinceEpoch}-3',
-      suggestedName: 'South Perimeter Fence',
-      zone: 'Perimeter',
+      id: 'ble-$ts-4',
+      factoryName: LockModelType.solarPadlock.displayName,
       serial: generateValidSerial(),
       model: LockModelType.solarPadlock,
       battery: 100,
-      rssi: -49,
-      distanceLabel: '2.0m away',
+      rssi: -52,
+      distanceLabel: '2.1m away',
     ),
     DiscoveredIotDevice(
-      id: 'ble-${DateTime.now().millisecondsSinceEpoch}-4',
-      suggestedName: 'Fuel Tank Enclosure',
-      zone: 'Utility',
+      id: 'ble-$ts-5',
+      factoryName: LockModelType.titanVault.displayName,
       serial: generateValidSerial(),
       model: LockModelType.titanVault,
-      battery: 91,
-      rssi: -57,
-      distanceLabel: '3.1m away',
+      battery: 94,
+      rssi: -58,
+      distanceLabel: '2.8m away',
     ),
     DiscoveredIotDevice(
-      id: 'ble-${DateTime.now().millisecondsSinceEpoch}-5',
-      suggestedName: 'Parts Cabinet Locker',
-      zone: 'Workshop',
+      id: 'ble-$ts-6',
+      factoryName: LockModelType.coreMini.displayName,
       serial: generateValidSerial(),
       model: LockModelType.coreMini,
-      battery: 74,
-      rssi: -64,
-      distanceLabel: '4.2m away',
+      battery: 84,
+      rssi: -63,
+      distanceLabel: '3.4m away',
     ),
   ];
 }
