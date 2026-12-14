@@ -1,3 +1,4 @@
+import { toast } from "./toast";
 import { segmentGroup } from "./segment-group";
 import { slider } from "./slider";
 import { tabs } from "./tabs";
@@ -47,4 +48,5 @@ export const slotRecipes = {
   slider,
   switchRecipe,
   tabs,
+  toast,
 };

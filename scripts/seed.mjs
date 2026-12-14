@@ -4,6 +4,8 @@ import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'demo-smart-lock';
 const USE_EMULATOR = process.env.USE_FIREBASE_EMULATOR !== 'false';
+const SHOULD_RESET =
+  process.argv.includes('--reset') || process.env.SEED_RESET === 'true';
 
 if (USE_EMULATOR) {
   process.env.FIREBASE_AUTH_EMULATOR_HOST ||= '127.0.0.1:9099';
@@ -18,7 +20,7 @@ const db = getFirestore();
 const SEED_USER = {
   email: 'test@example.com',
   password: 'password',
-  displayName: 'Test Operator',
+  displayName: 'Alex Operator',
 };
 
 const now = Date.now();
@@ -27,14 +29,14 @@ const minutesAgo = (mins) => Timestamp.fromMillis(now - mins * 60 * 1000);
 const SEED_LOCKS = [
   {
     id: 'lock-001',
-    name: 'Warehouse Gate',
-    serial: 'LK000123',
+    name: 'Front Smart Door',
+    serial: 'LK000101',
     status: 'locked',
-    battery: 87,
+    battery: 92,
     model: 'aegis-uwb',
-    room: 'Main Entry',
+    room: 'Entrance',
     firmware: 'v4.2.1',
-    signalStrength: -46,
+    signalStrength: -42,
     guestPin: '482910',
     features: {
       autoLockEnabled: true,
@@ -45,22 +47,47 @@ const SEED_LOCKS = [
       nfcEnabled: true,
       tamperAlarmEnabled: true,
     },
-    updatedAt: minutesAgo(15),
+    updatedAt: minutesAgo(6),
     activities: [
-      { id: 'act-001', action: 'unlocked', createdAt: minutesAgo(180) },
-      { id: 'act-002', action: 'locked', createdAt: minutesAgo(120) },
-      { id: 'act-003', action: 'unlocked', createdAt: minutesAgo(45) },
-      { id: 'act-004', action: 'locked', createdAt: minutesAgo(15) },
+      { id: 'act-001', action: 'unlocked', createdAt: minutesAgo(260) },
+      { id: 'act-002', action: 'locked', createdAt: minutesAgo(210) },
+      { id: 'act-003', action: 'unlocked', createdAt: minutesAgo(55) },
+      { id: 'act-004', action: 'locked', createdAt: minutesAgo(6) },
     ],
   },
   {
     id: 'lock-002',
-    name: 'Server Room Door',
-    serial: 'LK000245',
+    name: 'Studio Vision Door',
+    serial: 'LK000208',
+    status: 'locked',
+    battery: 78,
+    model: 'vision-cam',
+    room: 'Studio',
+    firmware: 'v5.0.3',
+    signalStrength: -45,
+    guestPin: '619402',
+    features: {
+      autoLockEnabled: true,
+      autoLockSeconds: 20,
+      faceIdEnabled: true,
+      cameraMotionEnabled: true,
+      intercomEnabled: true,
+      tamperAlarmEnabled: true,
+    },
+    updatedAt: minutesAgo(18),
+    activities: [
+      { id: 'act-001', action: 'unlocked', createdAt: minutesAgo(140) },
+      { id: 'act-002', action: 'locked', createdAt: minutesAgo(18) },
+    ],
+  },
+  {
+    id: 'lock-003',
+    name: 'Server Vault Rack',
+    serial: 'LK000314',
     status: 'locked',
     battery: 14,
     model: 'titan-vault',
-    room: 'Data Center',
+    room: 'Server Room',
     firmware: 'v3.9.0',
     signalStrength: -54,
     features: {
@@ -70,22 +97,22 @@ const SEED_LOCKS = [
       nfcEnabled: true,
       tamperAlarmEnabled: true,
     },
-    updatedAt: minutesAgo(40),
+    updatedAt: minutesAgo(42),
     activities: [
-      { id: 'act-001', action: 'unlocked', createdAt: minutesAgo(95) },
-      { id: 'act-002', action: 'locked', createdAt: minutesAgo(40) },
+      { id: 'act-001', action: 'unlocked', createdAt: minutesAgo(110) },
+      { id: 'act-002', action: 'locked', createdAt: minutesAgo(42) },
     ],
   },
   {
-    id: 'lock-003',
-    name: 'Loading Bay B',
-    serial: 'LK000389',
+    id: 'lock-004',
+    name: 'Garage Side Entry',
+    serial: 'LK000422',
     status: 'unlocked',
-    battery: 62,
+    battery: 64,
     model: 'sentinel-bio',
-    room: 'Logistics Zone',
+    room: 'Garage',
     firmware: 'v3.4.2',
-    signalStrength: -61,
+    signalStrength: -58,
     guestPin: '739204',
     features: {
       autoLockEnabled: false,
@@ -93,56 +120,130 @@ const SEED_LOCKS = [
       biometricEnabled: true,
       tamperAlarmEnabled: true,
     },
-    updatedAt: minutesAgo(8),
+    updatedAt: minutesAgo(9),
     activities: [
-      { id: 'act-001', action: 'locked', createdAt: minutesAgo(240) },
-      { id: 'act-002', action: 'unlocked', createdAt: minutesAgo(8) },
-    ],
-  },
-  {
-    id: 'lock-004',
-    name: 'Storage Cage North',
-    serial: 'LK000412',
-    status: 'locked',
-    battery: 9,
-    model: 'core-mini',
-    room: 'Storage',
-    firmware: 'v2.1.4',
-    signalStrength: -72,
-    features: {
-      autoLockEnabled: true,
-      autoLockSeconds: 30,
-    },
-    updatedAt: minutesAgo(130),
-    activities: [
-      { id: 'act-001', action: 'unlocked', createdAt: minutesAgo(300) },
-      { id: 'act-002', action: 'locked', createdAt: minutesAgo(130) },
+      { id: 'act-001', action: 'locked', createdAt: minutesAgo(310) },
+      { id: 'act-002', action: 'unlocked', createdAt: minutesAgo(9) },
     ],
   },
   {
     id: 'lock-005',
-    name: 'Roof Access Hatch',
-    serial: 'LK000501',
-    status: 'unlocked',
-    battery: 95,
-    model: 'sentinel-bio',
-    room: 'Rooftop',
-    firmware: 'v3.4.2',
-    signalStrength: -58,
-    guestPin: '195047',
+    name: 'Garden Solar Gate',
+    serial: 'LK000535',
+    status: 'locked',
+    battery: 99,
+    model: 'solar-gate',
+    room: 'Garden',
+    firmware: 'v2.8.0',
+    signalStrength: -61,
     features: {
       autoLockEnabled: true,
       autoLockSeconds: 45,
+      solarBoostEnabled: true,
+      tamperAlarmEnabled: true,
+    },
+    updatedAt: minutesAgo(27),
+    activities: [
+      { id: 'act-001', action: 'unlocked', createdAt: minutesAgo(195) },
+      { id: 'act-002', action: 'locked', createdAt: minutesAgo(27) },
+    ],
+  },
+  {
+    id: 'lock-006',
+    name: 'Storage Cage North',
+    serial: 'LK000649',
+    status: 'locked',
+    battery: 8,
+    model: 'core-mini',
+    room: 'Storage',
+    firmware: 'v2.1.4',
+    signalStrength: -73,
+    features: {
+      autoLockEnabled: true,
+      autoLockSeconds: 30,
+    },
+    updatedAt: minutesAgo(135),
+    activities: [
+      { id: 'act-001', action: 'unlocked', createdAt: minutesAgo(420) },
+      { id: 'act-002', action: 'locked', createdAt: minutesAgo(135) },
+    ],
+  },
+  {
+    id: 'lock-007',
+    name: 'Living Patio Glass',
+    serial: 'LK000756',
+    status: 'unlocked',
+    battery: 83,
+    model: 'aegis-uwb',
+    room: 'Living Room',
+    firmware: 'v4.2.1',
+    signalStrength: -48,
+    guestPin: '305821',
+    features: {
+      autoLockEnabled: true,
+      autoLockSeconds: 30,
       biometricEnabled: true,
+      proximityUnlockEnabled: true,
+      proximityRangeMeters: 3.0,
+      nfcEnabled: true,
       tamperAlarmEnabled: false,
     },
-    updatedAt: minutesAgo(5),
+    updatedAt: minutesAgo(4),
     activities: [
-      { id: 'act-001', action: 'locked', createdAt: minutesAgo(600) },
-      { id: 'act-002', action: 'unlocked', createdAt: minutesAgo(5) },
+      { id: 'act-001', action: 'locked', createdAt: minutesAgo(180) },
+      { id: 'act-002', action: 'unlocked', createdAt: minutesAgo(4) },
+    ],
+  },
+  {
+    id: 'lock-008',
+    name: 'Rooftop Solar Hatch',
+    serial: 'LK000864',
+    status: 'locked',
+    battery: 17,
+    model: 'solar-gate',
+    room: 'Rooftop',
+    firmware: 'v2.8.0',
+    signalStrength: -67,
+    features: {
+      autoLockEnabled: true,
+      autoLockSeconds: 60,
+      solarBoostEnabled: true,
+      tamperAlarmEnabled: true,
+    },
+    updatedAt: minutesAgo(75),
+    activities: [
+      { id: 'act-001', action: 'unlocked', createdAt: minutesAgo(290) },
+      { id: 'act-002', action: 'locked', createdAt: minutesAgo(75) },
     ],
   },
 ];
+
+async function clearAllLocks() {
+  const snapshot = await db.collection('locks').get();
+  if (snapshot.empty) {
+    console.log('No existing locks found to clear.');
+    return;
+  }
+
+  let deletedLocks = 0;
+  let deletedActivities = 0;
+
+  for (const lockDoc of snapshot.docs) {
+    const actsSnap = await lockDoc.ref.collection('activities').get();
+    const batch = db.batch();
+    for (const actDoc of actsSnap.docs) {
+      batch.delete(actDoc.ref);
+      deletedActivities += 1;
+    }
+    batch.delete(lockDoc.ref);
+    await batch.commit();
+    deletedLocks += 1;
+  }
+
+  console.log(
+    `Reset Firestore: deleted ${deletedLocks} locks and ${deletedActivities} activities.`,
+  );
+}
 
 async function ensureSeedUser() {
   try {
@@ -151,7 +252,9 @@ async function ensureSeedUser() {
       password: SEED_USER.password,
       displayName: SEED_USER.displayName,
     });
-    console.log(`Updated existing user: ${SEED_USER.email} (uid: ${existing.uid})`);
+    console.log(
+      `Updated existing user: ${SEED_USER.email} (uid: ${existing.uid})`,
+    );
     return existing;
   } catch (err) {
     if (err?.code === 'auth/user-not-found') {
@@ -196,15 +299,21 @@ async function seedLocks(uid) {
   }
 
   await batch.commit();
-  console.log(`Seeded ${SEED_LOCKS.length} smart locks across 4 hardware models and their initial activity logs.`);
+  console.log(
+    `Seeded ${SEED_LOCKS.length} varied smart locks across 6 hardware models (3 under 20% battery).`,
+  );
 }
 
 async function main() {
-  console.log(`Seeding project "${PROJECT_ID}"...`);
+  console.log(`Seeding project "${PROJECT_ID}"${SHOULD_RESET ? ' (RESET MODE)' : ''}...`);
   if (USE_EMULATOR) {
     console.log(
       `Using emulators -> Auth: ${process.env.FIREBASE_AUTH_EMULATOR_HOST}, Firestore: ${process.env.FIRESTORE_EMULATOR_HOST}`,
     );
+  }
+
+  if (SHOULD_RESET) {
+    await clearAllLocks();
   }
 
   const user = await ensureSeedUser();

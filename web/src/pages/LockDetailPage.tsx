@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   BellRing,
+  Camera,
   Clock,
   Copy,
   Cpu,
@@ -14,11 +15,14 @@ import {
   Lock,
   LockOpen,
   MapPin,
+  Mic,
   Nfc,
   Radar,
   RefreshCw,
+  ScanFace,
   ShieldAlert,
   Signal,
+  Sun,
   Timer,
   User,
   Volume2,
@@ -36,8 +40,10 @@ import {
   Spinner,
   Switch,
   Text,
+  toaster,
 } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
+import { useCooldown } from '@/hooks/useCooldown';
 import {
   subscribeToLock,
   subscribeToLockActivities,
@@ -64,6 +70,7 @@ const RECENT_ACTIVITY_LIMIT = 10;
 export function LockDetailPage() {
   const { lockId } = useParams<{ lockId: string }>();
   const { user } = useAuth();
+  const { startCooldown, getRemaining } = useCooldown();
 
   const [lock, setLock] = useState<SmartLock | null>(null);
   const [lockLoading, setLockLoading] = useState(true);
@@ -76,7 +83,6 @@ export function LockDetailPage() {
   const [toggling, setToggling] = useState(false);
   const togglingRef = useRef(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [gimmickNotice, setGimmickNotice] = useState<string | null>(null);
   const [savingFeature, setSavingFeature] = useState(false);
 
   useEffect(() => {
@@ -117,25 +123,43 @@ export function LockDetailPage() {
     };
   }, [lockId]);
 
-  const showNotice = (msg: string) => {
-    setGimmickNotice(msg);
-    window.setTimeout(() => {
-      setGimmickNotice((current) => (current === msg ? null : current));
-    }, 4000);
-  };
-
-  const handleToggle = async () => {
+  const handleToggle = async (sourceLabel?: string) => {
     if (!lock || !user || togglingRef.current) return;
+    const cd = getRemaining('actuator');
+    if (cd > 0) {
+      toaster.create({
+        type: 'warning',
+        title: 'Motor cooldown active',
+        description: `Please wait ${cd}s before triggering "${lock.name}" again.`,
+        closable: true,
+      });
+      return;
+    }
 
     togglingRef.current = true;
     setToggling(true);
     setActionError(null);
     try {
-      await toggleLockStatus(lock.id, lock.status, user.uid);
+      const nextStatus = await toggleLockStatus(lock.id, lock.status, user.uid);
+      startCooldown('actuator', 4);
+      toaster.create({
+        type: 'success',
+        title: `${lock.name} ${nextStatus === 'locked' ? 'locked' : 'unlocked'}`,
+        description: sourceLabel
+          ? `${sourceLabel} · 4s motor cooldown active.`
+          : 'Actuator synced & audit activity recorded (4s cooldown).',
+        closable: true,
+      });
     } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : 'Failed to toggle lock status.',
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Failed to toggle lock status.';
+      setActionError(msg);
+      toaster.create({
+        type: 'error',
+        title: 'Lock command failed',
+        description: msg,
+        closable: true,
+      });
     } finally {
       togglingRef.current = false;
       setToggling(false);
@@ -145,7 +169,8 @@ export function LockDetailPage() {
   const handleFeaturePatch = async (
     patch: Partial<LockFeatures>,
     extra?: { guestPin?: string },
-    feedback?: string,
+    toastTitle?: string,
+    toastDesc?: string,
   ) => {
     if (!lock || savingFeature) return;
     setSavingFeature(true);
@@ -156,17 +181,56 @@ export function LockDetailPage() {
         { ...lock.features, ...patch },
         extra,
       );
-      if (feedback) showNotice(feedback);
+      if (toastTitle) {
+        toaster.create({
+          type: 'info',
+          title: toastTitle,
+          description: toastDesc,
+          closable: true,
+        });
+      }
     } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : 'Failed to update feature.',
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Failed to update feature.';
+      setActionError(msg);
+      toaster.create({
+        type: 'error',
+        title: 'Feature update failed',
+        description: msg,
+        closable: true,
+      });
     } finally {
       setSavingFeature(false);
     }
   };
 
+  const triggerGimmick = (
+    key: string,
+    cooldownSec: number,
+    title: string,
+    description: string,
+    type: 'info' | 'success' | 'warning' = 'info',
+  ) => {
+    const rem = getRemaining(key);
+    if (rem > 0) {
+      toaster.create({
+        type: 'warning',
+        title: 'Action on cooldown',
+        description: `Available again in ${rem}s.`,
+        closable: true,
+      });
+      return;
+    }
+    startCooldown(key, cooldownSec);
+    toaster.create({ type, title, description, closable: true });
+  };
+
   const spec = lock ? resolveLockModel(lock.model) : null;
+  const actuatorCd = getRemaining('actuator');
+  const beepCd = getRemaining('beep');
+  const sirenCd = getRemaining('siren');
+  const intercomCd = getRemaining('intercom');
+  const pinCd = getRemaining('pin');
 
   return (
     <Stack gap="6">
@@ -236,7 +300,11 @@ export function LockDetailPage() {
                       {lock.name}
                     </Heading>
                     <StatusBadge status={lock.status} size="md" />
-                    <Badge size="md" variant="subtle" colorPalette="indigo">
+                    <Badge
+                      size="md"
+                      variant="subtle"
+                      colorPalette={spec.badgeColor}
+                    >
                       <Icon size="xs">
                         <Cpu />
                       </Icon>
@@ -276,7 +344,8 @@ export function LockDetailPage() {
                   <LockToggleButton
                     status={lock.status}
                     loading={toggling}
-                    onToggle={handleToggle}
+                    cooldownSeconds={actuatorCd}
+                    onToggle={() => handleToggle()}
                     fullWidth
                   />
                 </Box>
@@ -289,17 +358,6 @@ export function LockDetailPage() {
                   </Alert.Indicator>
                   <Alert.Content>
                     <Alert.Description>{actionError}</Alert.Description>
-                  </Alert.Content>
-                </Alert.Root>
-              )}
-
-              {gimmickNotice && (
-                <Alert.Root status="info" variant="surface">
-                  <Alert.Indicator>
-                    <BellRing />
-                  </Alert.Indicator>
-                  <Alert.Content>
-                    <Alert.Description>{gimmickNotice}</Alert.Description>
                   </Alert.Content>
                 </Alert.Root>
               )}
@@ -359,7 +417,12 @@ export function LockDetailPage() {
           {/* MODEL-SPECIFIC SMART CONTROLS */}
           <Card.Root variant="outline">
             <Card.Header pb="4">
-              <Flex align="center" justify="space-between" gap="3" flexWrap="wrap">
+              <Flex
+                align="center"
+                justify="space-between"
+                gap="3"
+                flexWrap="wrap"
+              >
                 <HStack gap="2.5">
                   <Icon size="md" color="indigo.11">
                     <Cpu />
@@ -367,20 +430,20 @@ export function LockDetailPage() {
                   <Stack gap="0">
                     <Card.Title>{spec.name} Smart Features</Card.Title>
                     <Card.Description>
-                      Live feature controls tailored to this hardware model (synced
-                      across Web &amp; Mobile)
+                      Controls tailored to this model with live toasts &amp;
+                      action cooldowns
                     </Card.Description>
                   </Stack>
                 </HStack>
-                <Badge variant="outline" colorPalette="indigo">
-                  {spec.capabilities.length} Smart Modules
+                <Badge variant="outline" colorPalette={spec.badgeColor}>
+                  {spec.capabilities.length} Active Modules
                 </Badge>
               </Flex>
             </Card.Header>
 
             <Card.Body pt="0">
               <Grid columns={{ base: 1, md: 2 }} gap="4">
-                {/* Auto-Lock Timer (All models) */}
+                {/* Auto-Lock Timer */}
                 {hasCapability(lock.model, 'autoLock') && (
                   <Card.Root variant="subtle">
                     <Card.Body p="4" gap="3">
@@ -406,7 +469,8 @@ export function LockDetailPage() {
                             handleFeaturePatch(
                               { autoLockEnabled: d.checked },
                               undefined,
-                              `Auto-Lock ${d.checked ? 'enabled' : 'disabled'}.`,
+                              `Auto-Lock ${d.checked ? 'enabled' : 'disabled'}`,
+                              `Synced to ${lock.name}.`,
                             )
                           }
                         >
@@ -427,7 +491,8 @@ export function LockDetailPage() {
                           handleFeaturePatch(
                             { autoLockSeconds: d.value[0] },
                             undefined,
-                            `Auto-Lock delay set to ${d.value[0]} seconds.`,
+                            'Auto-Lock timer updated',
+                            `Padlock will auto-lock after ${d.value[0]} seconds.`,
                           )
                         }
                         size="sm"
@@ -444,7 +509,166 @@ export function LockDetailPage() {
                   </Card.Root>
                 )}
 
-                {/* Acoustic Finder (Entry LockCore Mini) */}
+                {/* 3D Face ID (Halo Vision AI) */}
+                {hasCapability(lock.model, 'faceId') && (
+                  <Card.Root variant="subtle">
+                    <Card.Body p="4" gap="3">
+                      <Flex align="center" justify="space-between" gap="3">
+                        <HStack gap="2.5">
+                          <Icon size="md" color="blue.11">
+                            <ScanFace />
+                          </Icon>
+                          <Stack gap="0">
+                            <Text fontSize="sm" fontWeight="semibold">
+                              3D Radar Face ID
+                            </Text>
+                            <Text fontSize="xs" color="fg.muted">
+                              IR depth anti-spoofing · 0.4s unlock
+                            </Text>
+                          </Stack>
+                        </HStack>
+                        <Switch.Root
+                          checked={Boolean(lock.features.faceIdEnabled)}
+                          disabled={savingFeature}
+                          onCheckedChange={(d) =>
+                            handleFeaturePatch(
+                              { faceIdEnabled: d.checked },
+                              undefined,
+                              `3D Face ID ${d.checked ? 'enabled' : 'disabled'}`,
+                            )
+                          }
+                        >
+                          <Switch.HiddenInput />
+                          <Switch.Control />
+                        </Switch.Root>
+                      </Flex>
+
+                      <Button
+                        size="xs"
+                        variant="subtle"
+                        colorPalette="blue"
+                        disabled={
+                          !lock.features.faceIdEnabled ||
+                          toggling ||
+                          actuatorCd > 0
+                        }
+                        onClick={() =>
+                          handleToggle('3D Face ID verified (99.8% match)')
+                        }
+                      >
+                        <Icon size="xs">
+                          <ScanFace />
+                        </Icon>
+                        {actuatorCd > 0
+                          ? `Cooldown (${actuatorCd}s)`
+                          : 'Simulate 3D Face Scan'}
+                      </Button>
+                    </Card.Body>
+                  </Card.Root>
+                )}
+
+                {/* 2K HDR Camera & Two-Way Intercom (Halo Vision AI) */}
+                {hasCapability(lock.model, 'visionCam') && (
+                  <Card.Root variant="subtle">
+                    <Card.Body p="4" gap="3">
+                      <Flex align="center" justify="space-between" gap="3">
+                        <HStack gap="2.5">
+                          <Icon size="md" color="indigo.11">
+                            <Camera />
+                          </Icon>
+                          <Stack gap="0">
+                            <Text fontSize="sm" fontWeight="semibold">
+                              2K Doorbell Cam &amp; Intercom
+                            </Text>
+                            <Text fontSize="xs" color="fg.muted">
+                              HDR night vision · AI person detection
+                            </Text>
+                          </Stack>
+                        </HStack>
+                        <Switch.Root
+                          checked={Boolean(lock.features.cameraMotionEnabled)}
+                          disabled={savingFeature}
+                          onCheckedChange={(d) =>
+                            handleFeaturePatch(
+                              { cameraMotionEnabled: d.checked },
+                              undefined,
+                              `Motion alerts ${d.checked ? 'armed' : 'paused'}`,
+                            )
+                          }
+                        >
+                          <Switch.HiddenInput />
+                          <Switch.Control />
+                        </Switch.Root>
+                      </Flex>
+
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        colorPalette="indigo"
+                        disabled={intercomCd > 0}
+                        onClick={() =>
+                          triggerGimmick(
+                            'intercom',
+                            5,
+                            'Two-Way Intercom Active',
+                            `Streaming encrypted voice audio to "${lock.name}" (5s cooldown).`,
+                            'info',
+                          )
+                        }
+                      >
+                        <Icon size="xs">
+                          <Mic />
+                        </Icon>
+                        {intercomCd > 0
+                          ? `Intercom Cooldown (${intercomCd}s)`
+                          : 'Push-to-Talk Intercom'}
+                      </Button>
+                    </Card.Body>
+                  </Card.Root>
+                )}
+
+                {/* Solar Trickle Charging (Helios Solar Gate) */}
+                {hasCapability(lock.model, 'solarCharge') && (
+                  <Card.Root variant="subtle">
+                    <Card.Body p="4" gap="3">
+                      <Flex align="center" justify="space-between" gap="3">
+                        <HStack gap="2.5">
+                          <Icon size="md" color="green.11">
+                            <Sun />
+                          </Icon>
+                          <Stack gap="0">
+                            <Text fontSize="sm" fontWeight="semibold">
+                              Solar Trickle Boost
+                            </Text>
+                            <Text fontSize="xs" color="fg.muted">
+                              +12.4W harvest · IP68 weatherproof seal OK
+                            </Text>
+                          </Stack>
+                        </HStack>
+                        <Switch.Root
+                          checked={Boolean(lock.features.solarBoostEnabled)}
+                          disabled={savingFeature}
+                          onCheckedChange={(d) =>
+                            handleFeaturePatch(
+                              { solarBoostEnabled: d.checked },
+                              undefined,
+                              `Solar Boost ${d.checked ? 'active' : 'standard'}`,
+                              'MPPT outdoor charge controller updated.',
+                            )
+                          }
+                        >
+                          <Switch.HiddenInput />
+                          <Switch.Control />
+                        </Switch.Root>
+                      </Flex>
+                      <Badge size="sm" variant="subtle" colorPalette="green">
+                        Peak Sun · Est. 180 days autonomy
+                      </Badge>
+                    </Card.Body>
+                  </Card.Root>
+                )}
+
+                {/* Acoustic Finder */}
                 {hasCapability(lock.model, 'findBeep') && (
                   <Card.Root variant="subtle">
                     <Card.Body p="4" gap="3" justifyContent="space-between">
@@ -465,22 +689,29 @@ export function LockDetailPage() {
                         size="sm"
                         variant="outline"
                         colorPalette="indigo"
+                        disabled={beepCd > 0}
                         onClick={() =>
-                          showNotice(
-                            `Beeping "${lock.name}" at 85 dB over BLE 5.3 for 5 seconds...`,
+                          triggerGimmick(
+                            'beep',
+                            5,
+                            `Ringing ${lock.name}`,
+                            'Playing 85 dB finder chime over BLE 5.3 (5s cooldown).',
+                            'info',
                           )
                         }
                       >
                         <Icon size="sm">
                           <Volume2 />
                         </Icon>
-                        Ring Padlock
+                        {beepCd > 0
+                          ? `Cooldown (${beepCd}s)`
+                          : 'Ring Padlock'}
                       </Button>
                     </Card.Body>
                   </Card.Root>
                 )}
 
-                {/* UWB Hands-Free Proximity (Flagship Aegis Ultra UWB) */}
+                {/* UWB Hands-Free Proximity */}
                 {hasCapability(lock.model, 'uwbProximity') && (
                   <Card.Root variant="subtle">
                     <Card.Body p="4" gap="3">
@@ -508,7 +739,7 @@ export function LockDetailPage() {
                             handleFeaturePatch(
                               { proximityUnlockEnabled: d.checked },
                               undefined,
-                              `UWB Hands-Free ${d.checked ? 'armed' : 'paused'}.`,
+                              `UWB Hands-Free ${d.checked ? 'armed' : 'paused'}`,
                             )
                           }
                         >
@@ -522,27 +753,26 @@ export function LockDetailPage() {
                         variant="subtle"
                         colorPalette="indigo"
                         disabled={
-                          !lock.features.proximityUnlockEnabled || toggling
+                          !lock.features.proximityUnlockEnabled ||
+                          toggling ||
+                          actuatorCd > 0
                         }
-                        onClick={async () => {
-                          showNotice(
-                            'UWB Radar: Authorized phone detected at 0.9m — triggering hands-free command!',
-                          );
-                          if (lock.status === 'locked') {
-                            await handleToggle();
-                          }
-                        }}
+                        onClick={() =>
+                          handleToggle('UWB Radar detected phone at 0.9m')
+                        }
                       >
                         <Icon size="xs">
                           <Radar />
                         </Icon>
-                        Simulate Phone Approach (0.9m)
+                        {actuatorCd > 0
+                          ? `Cooldown (${actuatorCd}s)`
+                          : 'Simulate Phone Approach (0.9m)'}
                       </Button>
                     </Card.Body>
                   </Card.Root>
                 )}
 
-                {/* Biometric Touch / Face ID (Pro & Flagship) */}
+                {/* Biometric Touch ID */}
                 {hasCapability(lock.model, 'biometric') && (
                   <Card.Root variant="subtle">
                     <Card.Body p="4" gap="3">
@@ -567,7 +797,7 @@ export function LockDetailPage() {
                             handleFeaturePatch(
                               { biometricEnabled: d.checked },
                               undefined,
-                              `Biometric sensor ${d.checked ? 'enabled' : 'disabled'}.`,
+                              `Biometric sensor ${d.checked ? 'enabled' : 'disabled'}`,
                             )
                           }
                         >
@@ -580,24 +810,27 @@ export function LockDetailPage() {
                         size="xs"
                         variant="subtle"
                         colorPalette="blue"
-                        disabled={!lock.features.biometricEnabled || toggling}
-                        onClick={async () => {
-                          showNotice(
-                            'Fingerprint verified (99.4% match) — toggling lock!',
-                          );
-                          await handleToggle();
-                        }}
+                        disabled={
+                          !lock.features.biometricEnabled ||
+                          toggling ||
+                          actuatorCd > 0
+                        }
+                        onClick={() =>
+                          handleToggle('Fingerprint verified (99.4% match)')
+                        }
                       >
                         <Icon size="xs">
                           <Fingerprint />
                         </Icon>
-                        Simulate Touch ID Scan
+                        {actuatorCd > 0
+                          ? `Cooldown (${actuatorCd}s)`
+                          : 'Simulate Touch ID Scan'}
                       </Button>
                     </Card.Body>
                   </Card.Root>
                 )}
 
-                {/* Temporary Guest OTP PIN (Pro & Flagship) */}
+                {/* Temporary Guest OTP PIN */}
                 {hasCapability(lock.model, 'guestPin') && (
                   <Card.Root variant="subtle">
                     <Card.Body p="4" gap="3">
@@ -629,9 +862,12 @@ export function LockDetailPage() {
                           onClick={() => {
                             if (lock.guestPin) {
                               navigator.clipboard?.writeText(lock.guestPin);
-                              showNotice(
-                                `Copied Guest PIN ${lock.guestPin} to clipboard.`,
-                              );
+                              toaster.create({
+                                type: 'success',
+                                title: 'Guest PIN Copied',
+                                description: `Code ${lock.guestPin} copied to clipboard.`,
+                                closable: true,
+                              });
                             }
                           }}
                         >
@@ -645,27 +881,29 @@ export function LockDetailPage() {
                           variant="solid"
                           colorPalette="indigo"
                           flex="1"
-                          disabled={savingFeature}
+                          disabled={savingFeature || pinCd > 0}
                           onClick={() => {
                             const nextPin = generateGuestPin();
+                            startCooldown('pin', 5);
                             handleFeaturePatch(
                               {},
                               { guestPin: nextPin },
-                              `Generated new Guest OTP PIN: ${nextPin}`,
+                              'Guest OTP PIN Rotated',
+                              `New temporary code: ${nextPin} (5s cooldown).`,
                             );
                           }}
                         >
                           <Icon size="xs">
                             <RefreshCw />
                           </Icon>
-                          Rotate PIN
+                          {pinCd > 0 ? `Wait ${pinCd}s` : 'Rotate PIN'}
                         </Button>
                       </HStack>
                     </Card.Body>
                   </Card.Root>
                 )}
 
-                {/* NFC Tap / Industrial Keycard (Flagship & Industrial) */}
+                {/* NFC Tap */}
                 {hasCapability(lock.model, 'nfcTap') && (
                   <Card.Root variant="subtle">
                     <Card.Body p="4" gap="3">
@@ -692,7 +930,7 @@ export function LockDetailPage() {
                             handleFeaturePatch(
                               { nfcEnabled: d.checked },
                               undefined,
-                              `NFC reader ${d.checked ? 'enabled' : 'disabled'}.`,
+                              `NFC reader ${d.checked ? 'enabled' : 'disabled'}`,
                             )
                           }
                         >
@@ -705,24 +943,27 @@ export function LockDetailPage() {
                         size="xs"
                         variant="subtle"
                         colorPalette="green"
-                        disabled={!lock.features.nfcEnabled || toggling}
-                        onClick={async () => {
-                          showNotice(
-                            'NFC token verified — executing instant toggle!',
-                          );
-                          await handleToggle();
-                        }}
+                        disabled={
+                          !lock.features.nfcEnabled ||
+                          toggling ||
+                          actuatorCd > 0
+                        }
+                        onClick={() =>
+                          handleToggle('NFC keycard token verified')
+                        }
                       >
                         <Icon size="xs">
                           <Nfc />
                         </Icon>
-                        Simulate NFC Tap
+                        {actuatorCd > 0
+                          ? `Cooldown (${actuatorCd}s)`
+                          : 'Simulate NFC Tap'}
                       </Button>
                     </Card.Body>
                   </Card.Root>
                 )}
 
-                {/* Dual-Auth Safety Shield & GPS Telemetry (Industrial Titan Vault) */}
+                {/* Dual-Auth Safety Shield & GPS Telemetry */}
                 {hasCapability(lock.model, 'dualAuth') && (
                   <Card.Root variant="subtle">
                     <Card.Body p="4" gap="3">
@@ -747,7 +988,7 @@ export function LockDetailPage() {
                             handleFeaturePatch(
                               { dualAuthEnabled: d.checked },
                               undefined,
-                              `Dual-Auth Shield ${d.checked ? 'armed' : 'disabled'}.`,
+                              `Dual-Auth Shield ${d.checked ? 'armed' : 'disabled'}`,
                             )
                           }
                         >
@@ -768,7 +1009,7 @@ export function LockDetailPage() {
                   </Card.Root>
                 )}
 
-                {/* Tamper / Seismic Siren (Pro, Flagship, Industrial) */}
+                {/* Tamper / Seismic Siren */}
                 {hasCapability(lock.model, 'tamperAlarm') && (
                   <Card.Root variant="subtle">
                     <Card.Body p="4" gap="3">
@@ -795,7 +1036,7 @@ export function LockDetailPage() {
                             handleFeaturePatch(
                               { tamperAlarmEnabled: d.checked },
                               undefined,
-                              `Tamper alarm ${d.checked ? 'armed' : 'disarmed'}.`,
+                              `Tamper siren ${d.checked ? 'armed' : 'disarmed'}`,
                             )
                           }
                         >
@@ -808,17 +1049,25 @@ export function LockDetailPage() {
                         size="xs"
                         variant="outline"
                         colorPalette="red"
-                        disabled={!lock.features.tamperAlarmEnabled}
+                        disabled={
+                          !lock.features.tamperAlarmEnabled || sirenCd > 0
+                        }
                         onClick={() =>
-                          showNotice(
-                            `Siren test triggered on "${lock.name}" — acoustic sensor nominal.`,
+                          triggerGimmick(
+                            'siren',
+                            6,
+                            'Alarm Siren Drill Active',
+                            `Testing 110 dB alarm acoustic output on "${lock.name}" (6s cooldown).`,
+                            'warning',
                           )
                         }
                       >
                         <Icon size="xs">
                           <BellRing />
                         </Icon>
-                        Test Alarm Siren
+                        {sirenCd > 0
+                          ? `Siren Cooldown (${sirenCd}s)`
+                          : 'Test Alarm Siren'}
                       </Button>
                     </Card.Body>
                   </Card.Root>

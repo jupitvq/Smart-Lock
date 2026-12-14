@@ -24,3 +24,4 @@ export { Spinner, type SpinnerProps } from "./spinner";
 export * as Switch from "./switch";
 export * as Tabs from "./tabs";
 export { Text, type TextProps } from "./text";
+export { Toaster, toaster } from "./toast";

@@ -32,6 +32,7 @@ import {
   Spinner,
   Tabs,
   Text,
+  toaster,
 } from '@/components/ui';
 import {
   discoverNearbyMockDevices,
@@ -136,12 +137,23 @@ export function AddLockModal({
       });
 
       setPairingDone(true);
+      toaster.create({
+        type: 'success',
+        title: `Paired ${device.suggestedName}`,
+        description: `${LOCK_MODELS[device.model].name} (${device.serial}) synced to your home.`,
+        closable: true,
+      });
       await new Promise((r) => window.setTimeout(r, 550));
       onClose();
     } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : 'Auto-pairing failed.',
-      );
+      const msg = err instanceof Error ? err.message : 'Auto-pairing failed.';
+      setSubmitError(msg);
+      toaster.create({
+        type: 'error',
+        title: 'Auto-Pairing Failed',
+        description: msg,
+        closable: true,
+      });
       setPairingDevice(null);
     }
   };
@@ -195,11 +207,23 @@ export function AddLockModal({
         model: selectedModel,
         room: room.trim() || 'Main Area',
       });
+      toaster.create({
+        type: 'success',
+        title: `Added ${values.name.trim()}`,
+        description: `${LOCK_MODELS[selectedModel].name} (${values.serial.trim()}) is now online.`,
+        closable: true,
+      });
       onClose();
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Failed to create lock.';
       setSubmitError(message);
+      toaster.create({
+        type: 'error',
+        title: 'Could not add lock',
+        description: message,
+        closable: true,
+      });
     } finally {
       setSubmitting(false);
     }
@@ -560,15 +584,7 @@ export function AddLockModal({
                                     <Badge
                                       size="sm"
                                       variant="subtle"
-                                      colorPalette={
-                                        spec.id === 'aegis-uwb'
-                                          ? 'indigo'
-                                          : spec.id === 'titan-vault'
-                                            ? 'amber'
-                                            : spec.id === 'sentinel-bio'
-                                              ? 'blue'
-                                              : 'gray'
-                                      }
+                                      colorPalette={spec.badgeColor}
                                     >
                                       {spec.tier}
                                     </Badge>

@@ -6,7 +6,9 @@ export type LockModelId =
   | 'core-mini'
   | 'sentinel-bio'
   | 'aegis-uwb'
-  | 'titan-vault';
+  | 'titan-vault'
+  | 'vision-cam'
+  | 'solar-gate';
 
 export interface LockFeatures {
   autoLockEnabled?: boolean;
@@ -17,6 +19,10 @@ export interface LockFeatures {
   nfcEnabled?: boolean;
   tamperAlarmEnabled?: boolean;
   dualAuthEnabled?: boolean;
+  faceIdEnabled?: boolean;
+  cameraMotionEnabled?: boolean;
+  intercomEnabled?: boolean;
+  solarBoostEnabled?: boolean;
 }
 
 export interface SmartLock {

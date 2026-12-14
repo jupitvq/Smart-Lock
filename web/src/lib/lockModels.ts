@@ -9,60 +9,26 @@ export type LockCapability =
   | 'uwbProximity'
   | 'nfcTap'
   | 'dualAuth'
-  | 'geoTelemetry';
+  | 'geoTelemetry'
+  | 'faceId'
+  | 'visionCam'
+  | 'intercom'
+  | 'solarCharge';
 
 export interface LockModelSpec {
   id: LockModelId;
   name: string;
-  tier: 'Entry' | 'Pro' | 'Flagship' | 'Industrial';
+  tier: 'Entry' | 'Pro' | 'Flagship' | 'AI Vision' | 'Outdoor Solar' | 'Industrial';
   protocol: string;
   firmware: string;
   tagline: string;
-  accentColor: 'slate' | 'blue' | 'indigo' | 'amber';
+  badgeColor: 'gray' | 'blue' | 'indigo' | 'amber' | 'green' | 'orange';
   capabilities: LockCapability[];
   featureLabels: string[];
   defaultFeatures: LockFeatures;
 }
 
 export const LOCK_MODELS: Record<LockModelId, LockModelSpec> = {
-  'core-mini': {
-    id: 'core-mini',
-    name: 'LockCore Mini',
-    tier: 'Entry',
-    protocol: 'BLE 5.3',
-    firmware: 'v2.1.4',
-    tagline: 'Compact everyday padlock with Auto-Lock & acoustic finder.',
-    accentColor: 'slate',
-    capabilities: ['autoLock', 'findBeep'],
-    featureLabels: ['Battery Monitor', 'Auto-Lock Timer', 'Acoustic Finder'],
-    defaultFeatures: {
-      autoLockEnabled: true,
-      autoLockSeconds: 30,
-    },
-  },
-  'sentinel-bio': {
-    id: 'sentinel-bio',
-    name: 'Sentinel Pro Bio',
-    tier: 'Pro',
-    protocol: 'BLE 5.3 + Wi-Fi 6',
-    firmware: 'v3.4.2',
-    tagline: 'Fingerprint touch sensor, temporary guest PINs & tamper siren.',
-    accentColor: 'blue',
-    capabilities: ['autoLock', 'biometric', 'guestPin', 'tamperAlarm'],
-    featureLabels: [
-      'Battery Monitor',
-      'Auto-Lock Timer',
-      'Biometric Touch ID',
-      'Guest OTP PIN',
-      'Tamper Alarm',
-    ],
-    defaultFeatures: {
-      autoLockEnabled: true,
-      autoLockSeconds: 30,
-      biometricEnabled: true,
-      tamperAlarmEnabled: true,
-    },
-  },
   'aegis-uwb': {
     id: 'aegis-uwb',
     name: 'Aegis Ultra UWB',
@@ -70,8 +36,8 @@ export const LOCK_MODELS: Record<LockModelId, LockModelSpec> = {
     protocol: 'Matter + Thread + UWB',
     firmware: 'v4.2.1',
     tagline:
-      'Hands-free UWB proximity unlock, NFC tap, biometrics & IP68 sensors.',
-    accentColor: 'indigo',
+      'Hands-free UWB proximity unlock, NFC tap, Touch ID & Guest OTP.',
+    badgeColor: 'indigo',
     capabilities: [
       'autoLock',
       'uwbProximity',
@@ -83,10 +49,10 @@ export const LOCK_MODELS: Record<LockModelId, LockModelSpec> = {
     featureLabels: [
       'Battery Monitor',
       'UWB Hands-Free',
-      'NFC Tap-to-Unlock',
+      'NFC Tap',
       'Biometric ID',
-      'Guest OTP PIN',
-      'Auto-Lock & Siren',
+      'Guest OTP',
+      'Auto-Lock',
     ],
     defaultFeatures: {
       autoLockEnabled: true,
@@ -98,6 +64,86 @@ export const LOCK_MODELS: Record<LockModelId, LockModelSpec> = {
       tamperAlarmEnabled: true,
     },
   },
+  'vision-cam': {
+    id: 'vision-cam',
+    name: 'Halo Vision AI',
+    tier: 'AI Vision',
+    protocol: 'Wi-Fi 6 + Matter',
+    firmware: 'v5.0.3',
+    tagline:
+      '3D Radar Face ID, 2K HDR doorbell cam, two-way intercom & Guest OTP.',
+    badgeColor: 'blue',
+    capabilities: [
+      'autoLock',
+      'faceId',
+      'visionCam',
+      'intercom',
+      'guestPin',
+      'tamperAlarm',
+    ],
+    featureLabels: [
+      'Battery Monitor',
+      '3D Face ID',
+      '2K Live Cam',
+      '2-Way Intercom',
+      'Guest OTP',
+    ],
+    defaultFeatures: {
+      autoLockEnabled: true,
+      autoLockSeconds: 20,
+      faceIdEnabled: true,
+      cameraMotionEnabled: true,
+      intercomEnabled: true,
+      tamperAlarmEnabled: true,
+    },
+  },
+  'sentinel-bio': {
+    id: 'sentinel-bio',
+    name: 'Sentinel Pro Bio',
+    tier: 'Pro',
+    protocol: 'BLE 5.3 + Wi-Fi 6',
+    firmware: 'v3.4.2',
+    tagline: '3D fingerprint sensor, temporary guest PINs & tamper siren.',
+    badgeColor: 'indigo',
+    capabilities: ['autoLock', 'biometric', 'guestPin', 'tamperAlarm'],
+    featureLabels: [
+      'Battery Monitor',
+      'Auto-Lock',
+      'Biometric Touch ID',
+      'Guest OTP PIN',
+      'Tamper Alarm',
+    ],
+    defaultFeatures: {
+      autoLockEnabled: true,
+      autoLockSeconds: 30,
+      biometricEnabled: true,
+      tamperAlarmEnabled: true,
+    },
+  },
+  'solar-gate': {
+    id: 'solar-gate',
+    name: 'Helios Solar Gate',
+    tier: 'Outdoor Solar',
+    protocol: 'Zigbee 3.0 + BLE 5.3',
+    firmware: 'v2.8.0',
+    tagline:
+      'IP68 outdoor gate lock with integrated solar trickle charging & finder.',
+    badgeColor: 'green',
+    capabilities: ['autoLock', 'solarCharge', 'findBeep', 'tamperAlarm'],
+    featureLabels: [
+      'Battery + Solar',
+      'IP68 Sealed',
+      'Auto-Lock',
+      'Acoustic Finder',
+      'Tamper Siren',
+    ],
+    defaultFeatures: {
+      autoLockEnabled: true,
+      autoLockSeconds: 45,
+      solarBoostEnabled: true,
+      tamperAlarmEnabled: true,
+    },
+  },
   'titan-vault': {
     id: 'titan-vault',
     name: 'Titan Vault Industrial',
@@ -105,8 +151,8 @@ export const LOCK_MODELS: Record<LockModelId, LockModelSpec> = {
     protocol: 'LoRaWAN + BLE 5.3',
     firmware: 'v3.9.0',
     tagline:
-      'Dual-Auth safety shield, NFC keycard, seismic siren & GPS telemetry.',
-    accentColor: 'amber',
+      'Dual-Auth safety shield, NFC keycard, 110dB seismic siren & GPS tag.',
+    badgeColor: 'amber',
     capabilities: [
       'autoLock',
       'dualAuth',
@@ -129,14 +175,24 @@ export const LOCK_MODELS: Record<LockModelId, LockModelSpec> = {
       tamperAlarmEnabled: true,
     },
   },
+  'core-mini': {
+    id: 'core-mini',
+    name: 'LockCore Mini',
+    tier: 'Entry',
+    protocol: 'BLE 5.3',
+    firmware: 'v2.1.4',
+    tagline: 'Compact everyday padlock with Auto-Lock & acoustic 85 dB finder.',
+    badgeColor: 'gray',
+    capabilities: ['autoLock', 'findBeep'],
+    featureLabels: ['Battery Monitor', 'Auto-Lock Timer', 'Acoustic Finder'],
+    defaultFeatures: {
+      autoLockEnabled: true,
+      autoLockSeconds: 30,
+    },
+  },
 };
 
-export const LOCK_MODEL_LIST: LockModelSpec[] = [
-  LOCK_MODELS['core-mini'],
-  LOCK_MODELS['sentinel-bio'],
-  LOCK_MODELS['aegis-uwb'],
-  LOCK_MODELS['titan-vault'],
-];
+export const LOCK_MODEL_LIST: LockModelSpec[] = Object.values(LOCK_MODELS);
 
 export function resolveLockModel(model?: string): LockModelSpec {
   if (model && model in LOCK_MODELS) {
@@ -182,36 +238,44 @@ export function discoverNearbyMockDevices(): DiscoveredBleDevice[] {
     distanceLabel: string;
   }> = [
     {
-      suggestedName: 'Front Studio Smart Door',
-      room: 'Front Entry',
+      suggestedName: 'Master Balcony Door',
+      room: 'Bedroom',
+      model: 'vision-cam',
+      battery: 96,
+      rssi: -39,
+      distanceLabel: '0.6m away',
+    },
+    {
+      suggestedName: 'Backyard Pool Gate',
+      room: 'Garden',
+      model: 'solar-gate',
+      battery: 100,
+      rssi: -47,
+      distanceLabel: '1.8m away',
+    },
+    {
+      suggestedName: 'Office Smart Entry',
+      room: 'Studio',
       model: 'aegis-uwb',
-      battery: 98,
-      rssi: -41,
-      distanceLabel: '0.8m away',
+      battery: 89,
+      rssi: -44,
+      distanceLabel: '1.2m away',
     },
     {
-      suggestedName: 'Garage Side Gate',
+      suggestedName: 'Battery Vault Locker',
       room: 'Garage',
-      model: 'sentinel-bio',
-      battery: 84,
-      rssi: -52,
-      distanceLabel: '2.1m away',
-    },
-    {
-      suggestedName: 'Generator Vault Cage',
-      room: 'Utility Yard',
       model: 'titan-vault',
       battery: 91,
-      rssi: -59,
-      distanceLabel: '3.6m away',
+      rssi: -58,
+      distanceLabel: '3.2m away',
     },
     {
-      suggestedName: 'Tool Locker Cabinet',
-      room: 'Workshop',
+      suggestedName: 'Gym Equipment Locker',
+      room: 'Storage',
       model: 'core-mini',
-      battery: 76,
+      battery: 74,
       rssi: -64,
-      distanceLabel: '4.4m away',
+      distanceLabel: '4.1m away',
     },
   ];
 

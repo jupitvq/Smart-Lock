@@ -30,8 +30,10 @@ import {
   SegmentGroup,
   Spinner,
   Text,
+  toaster,
 } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
+import { useCooldown } from '@/hooks/useCooldown';
 import {
   subscribeToLocks,
   toggleLockStatus,
@@ -56,6 +58,7 @@ export function LockListPage() {
   const [filter, setFilter] = useState<LockFilter>('all');
   const [togglingIds, setTogglingIds] = useState<Set<string>>(() => new Set());
   const togglingRef = useRef<Set<string>>(new Set());
+  const { startCooldown, getRemaining } = useCooldown();
   const [modalState, setModalState] = useState<{
     open: boolean;
     tab: 'pair' | 'manual';
@@ -109,17 +112,40 @@ export function LockListPage() {
 
   const handleToggleLock = async (lock: SmartLock) => {
     if (!user || togglingRef.current.has(lock.id)) return;
+    const remaining = getRemaining(lock.id);
+    if (remaining > 0) {
+      toaster.create({
+        type: 'warning',
+        title: `${lock.name} cooling down`,
+        description: `Actuator motor resets in ${remaining}s.`,
+        closable: true,
+      });
+      return;
+    }
 
     togglingRef.current.add(lock.id);
     setTogglingIds(new Set(togglingRef.current));
     setActionError(null);
 
     try {
-      await toggleLockStatus(lock.id, lock.status, user.uid);
+      const nextStatus = await toggleLockStatus(lock.id, lock.status, user.uid);
+      startCooldown(lock.id, 4);
+      toaster.create({
+        type: 'success',
+        title: `${lock.name} ${nextStatus === 'locked' ? 'locked' : 'unlocked'}`,
+        description: `Audit event logged (${lock.serial}) · 4s motor cooldown active.`,
+        closable: true,
+      });
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Failed to update lock status.';
       setActionError(`Could not update "${lock.name}": ${msg}`);
+      toaster.create({
+        type: 'error',
+        title: `Failed to toggle ${lock.name}`,
+        description: msg,
+        closable: true,
+      });
     } finally {
       togglingRef.current.delete(lock.id);
       setTogglingIds(new Set(togglingRef.current));
@@ -451,7 +477,11 @@ export function LockListPage() {
                         <Code size="sm" variant="subtle">
                           {lock.serial}
                         </Code>
-                        <Badge size="sm" variant="outline" colorPalette="indigo">
+                        <Badge
+                          size="sm"
+                          variant="outline"
+                          colorPalette={spec.badgeColor}
+                        >
                           <Icon size="xs">
                             <Cpu />
                           </Icon>
@@ -497,6 +527,22 @@ export function LockListPage() {
                           NFC
                         </Badge>
                       )}
+                    {spec.capabilities.includes('faceId') &&
+                      lock.features.faceIdEnabled && (
+                        <Badge size="sm" variant="subtle" colorPalette="blue">
+                          3D Face ID
+                        </Badge>
+                      )}
+                    {spec.capabilities.includes('visionCam') && (
+                      <Badge size="sm" variant="subtle" colorPalette="indigo">
+                        2K Cam
+                      </Badge>
+                    )}
+                    {spec.capabilities.includes('solarCharge') && (
+                      <Badge size="sm" variant="subtle" colorPalette="green">
+                        Solar +12W
+                      </Badge>
+                    )}
                   </HStack>
 
                   <Flex
@@ -536,6 +582,7 @@ export function LockListPage() {
                     <LockToggleButton
                       status={lock.status}
                       loading={togglingIds.has(lock.id)}
+                      cooldownSeconds={getRemaining(lock.id)}
                       onToggle={() => handleToggleLock(lock)}
                       fullWidth
                     />
