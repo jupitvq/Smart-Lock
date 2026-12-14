@@ -1,11 +1,17 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:smart_lock_mobile/models/lock_model.dart';
 import 'package:smart_lock_mobile/widgets/battery_indicator.dart';
 import 'package:smart_lock_mobile/widgets/state_views.dart';
 import 'package:smart_lock_mobile/widgets/status_badge.dart';
 
 void main() {
+  setUpAll(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+  });
+
   group('SmartLock model', () {
     test('identifies low battery strictly below 20%', () {
       const low = SmartLock(
@@ -87,7 +93,7 @@ void main() {
         ),
       );
 
-      expect(find.byIcon(Icons.wifi_off_rounded), findsOneWidget);
+      expect(find.byIcon(Symbols.wifi_off_rounded), findsOneWidget);
       await tester.tap(find.text('Try Again'));
       expect(retried, isTrue);
     });

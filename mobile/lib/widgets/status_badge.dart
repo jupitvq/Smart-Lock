@@ -1,6 +1,8 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/lock_model.dart';
+import '../theme/app_theme.dart';
 
 class StatusBadge extends StatelessWidget {
   const StatusBadge({
@@ -17,54 +19,49 @@ class StatusBadge extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isLocked = status == LockStatus.locked;
 
-    final Color bgColor;
-    final Color fgColor;
-    final Color borderColor;
+    final bgColor = isLocked
+        ? (isDark
+            ? SmartHomeColors.lockedDarkBg
+            : SmartHomeColors.lockedLightBg)
+        : (isDark
+            ? SmartHomeColors.unlockedDarkBg
+            : SmartHomeColors.unlockedLightBg);
 
-    if (isLocked) {
-      bgColor = isDark
-          ? const Color(0xFF064E3B).withValues(alpha: 0.45)
-          : const Color(0xFFECFDF5);
-      fgColor = isDark ? const Color(0xFF6EE7B7) : const Color(0xFF047857);
-      borderColor = isDark
-          ? const Color(0xFF10B981).withValues(alpha: 0.4)
-          : const Color(0xFFA7F3D0);
-    } else {
-      bgColor = isDark
-          ? const Color(0xFF78350F).withValues(alpha: 0.45)
-          : const Color(0xFFFFFBEB);
-      fgColor = isDark ? const Color(0xFFFCD34D) : const Color(0xFFB45309);
-      borderColor = isDark
-          ? const Color(0xFFF59E0B).withValues(alpha: 0.4)
-          : const Color(0xFFFDE68A);
-    }
+    final fgColor = isLocked
+        ? (isDark
+            ? SmartHomeColors.lockedDarkFg
+            : SmartHomeColors.lockedLightFg)
+        : (isDark
+            ? SmartHomeColors.unlockedDarkFg
+            : SmartHomeColors.unlockedLightFg);
 
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: large ? 12 : 10,
-        vertical: large ? 6 : 4,
+        horizontal: large ? 14 : 10,
+        vertical: large ? 7 : 5,
       ),
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: borderColor),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            isLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
-            size: large ? 16 : 14,
+            isLocked ? Symbols.lock_rounded : Symbols.lock_open_right_rounded,
+            size: large ? 17 : 14,
+            fill: isLocked ? 1 : 0,
+            weight: 600,
             color: fgColor,
           ),
           const SizedBox(width: 5),
           Text(
             status.label,
-            style: TextStyle(
-              color: fgColor,
-              fontWeight: FontWeight.w600,
-              fontSize: large ? 13 : 12,
-            ),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: fgColor,
+                  fontWeight: FontWeight.w600,
+                  fontSize: large ? 13 : 11.5,
+                ),
           ),
         ],
       ),

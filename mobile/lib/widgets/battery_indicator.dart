@@ -1,16 +1,20 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/lock_model.dart';
+import '../theme/app_theme.dart';
 
 class BatteryIndicator extends StatelessWidget {
   const BatteryIndicator({
     super.key,
     required this.battery,
     this.showBar = true,
+    this.compact = false,
   });
 
   final int battery;
   final bool showBar;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -20,19 +24,31 @@ class BatteryIndicator extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final Color accentColor;
+    final Color chipBg;
     final IconData icon;
 
     if (isLow) {
-      accentColor = isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626);
-      icon = Icons.battery_alert_rounded;
+      accentColor =
+          isDark ? SmartHomeColors.dangerDarkFg : SmartHomeColors.dangerLightFg;
+      chipBg =
+          isDark ? SmartHomeColors.dangerDarkBg : SmartHomeColors.dangerLightBg;
+      icon = Symbols.battery_alert_rounded;
     } else if (isMedium) {
-      accentColor = isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
-      icon = Icons.battery_3_bar_rounded;
+      accentColor = isDark
+          ? SmartHomeColors.unlockedDarkFg
+          : SmartHomeColors.unlockedLightFg;
+      chipBg = isDark
+          ? SmartHomeColors.unlockedDarkBg
+          : SmartHomeColors.unlockedLightBg;
+      icon = Symbols.battery_3_bar_rounded;
     } else {
-      accentColor = isDark ? const Color(0xFF34D399) : const Color(0xFF059669);
-      icon = clamped >= 80
-          ? Icons.battery_full_rounded
-          : Icons.battery_5_bar_rounded;
+      accentColor =
+          isDark ? SmartHomeColors.lockedDarkFg : SmartHomeColors.lockedLightFg;
+      chipBg =
+          isDark ? SmartHomeColors.lockedDarkBg : SmartHomeColors.lockedLightBg;
+      icon = clamped >= 85
+          ? Symbols.battery_full_rounded
+          : Symbols.battery_5_bar_rounded;
     }
 
     return Column(
@@ -42,40 +58,47 @@ class BatteryIndicator extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 18, color: accentColor),
+            Icon(
+              icon,
+              size: compact ? 16 : 19,
+              fill: isLow ? 1 : 0,
+              weight: 600,
+              color: accentColor,
+            ),
             const SizedBox(width: 4),
             Text(
               '$clamped%',
-              style: TextStyle(
-                color: accentColor,
-                fontWeight: FontWeight.w600,
-                fontSize: 13,
-              ),
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: accentColor,
+                    fontWeight: FontWeight.w600,
+                    fontSize: compact ? 12 : 13.5,
+                  ),
             ),
             if (isLow) ...[
               const SizedBox(width: 6),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(6),
+                  color: chipBg,
+                  borderRadius: BorderRadius.circular(999),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.warning_amber_rounded,
+                      Symbols.warning_rounded,
                       size: 12,
+                      fill: 1,
                       color: accentColor,
                     ),
                     const SizedBox(width: 3),
                     Text(
                       'Low',
-                      style: TextStyle(
-                        color: accentColor,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: accentColor,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                          ),
                     ),
                   ],
                 ),
@@ -84,15 +107,15 @@ class BatteryIndicator extends StatelessWidget {
           ],
         ),
         if (showBar) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(999),
             child: LinearProgressIndicator(
               value: clamped / 100,
-              minHeight: 6,
+              minHeight: 7,
               backgroundColor: isDark
-                  ? const Color(0xFF1E293B)
-                  : const Color(0xFFE2E8F0),
+                  ? const Color(0xFF263042)
+                  : const Color(0xFFE7EDF5),
               valueColor: AlwaysStoppedAnimation<Color>(accentColor),
             ),
           ),
