@@ -71,6 +71,37 @@ void main() {
         expect(RegExp(r'^LK[0-9]{6}$').hasMatch(d.serial), isTrue);
       }
     });
+
+    test('detects available OTA firmware updates via semver comparison', () {
+      expect(isFirmwareUpdateAvailable('v4.2.1', 'v4.3.0'), isTrue);
+      expect(isFirmwareUpdateAvailable('v3.9.0', 'v4.0.0'), isTrue);
+      expect(isFirmwareUpdateAvailable('v4.3.0', 'v4.3.0'), isFalse);
+      expect(isFirmwareUpdateAvailable('v4.3.1', 'v4.3.0'), isFalse);
+
+      const outdated = SmartLock(
+        id: 'fw1',
+        name: 'North Gate',
+        serial: 'LK000101',
+        status: LockStatus.locked,
+        battery: 80,
+        model: LockModelType.uwbShackle,
+        firmware: 'v4.2.1',
+        updatedAt: null,
+      );
+      const upToDate = SmartLock(
+        id: 'fw2',
+        name: 'South Gate',
+        serial: 'LK000102',
+        status: LockStatus.locked,
+        battery: 80,
+        model: LockModelType.uwbShackle,
+        firmware: 'v4.3.0',
+        updatedAt: null,
+      );
+
+      expect(outdated.hasFirmwareUpdate, isTrue);
+      expect(upToDate.hasFirmwareUpdate, isFalse);
+    });
   });
 
   group('UI widgets', () {

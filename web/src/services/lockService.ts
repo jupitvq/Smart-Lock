@@ -1,6 +1,7 @@
 import {
   addDoc,
   collection,
+  deleteDoc,
   doc,
   limit,
   onSnapshot,
@@ -9,6 +10,7 @@ import {
   serverTimestamp,
   updateDoc,
   writeBatch,
+  type FieldValue,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -196,4 +198,45 @@ export async function updateLockFeatures(
     ...(extra?.guestPin ? { guestPin: extra.guestPin } : {}),
     updatedAt: serverTimestamp(),
   });
+}
+
+export interface LockConfigUpdate {
+  name?: string;
+  zone?: string;
+  firmware?: string;
+  battery?: number;
+}
+
+export async function updateLockConfig(
+  lockId: string,
+  patch: LockConfigUpdate,
+): Promise<void> {
+  const payload: Record<string, string | number | FieldValue> = {
+    updatedAt: serverTimestamp(),
+  };
+
+  if (patch.name !== undefined) {
+    const trimmed = patch.name.trim();
+    if (!trimmed || trimmed.length > 100) {
+      throw new Error('Padlock name must be between 1 and 100 characters.');
+    }
+    payload.name = trimmed;
+  }
+  if (patch.zone !== undefined) {
+    payload.zone = patch.zone.trim() || 'Warehouse';
+  }
+  if (patch.firmware !== undefined) {
+    payload.firmware = patch.firmware.trim();
+  }
+  if (patch.battery !== undefined) {
+    payload.battery = Math.min(100, Math.max(0, Math.round(patch.battery)));
+  }
+
+  const lockRef = doc(db, LOCKS_COLLECTION, lockId);
+  await updateDoc(lockRef, payload);
+}
+
+export async function deleteLock(lockId: string): Promise<void> {
+  const lockRef = doc(db, LOCKS_COLLECTION, lockId);
+  await deleteDoc(lockRef);
 }

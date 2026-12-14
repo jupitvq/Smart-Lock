@@ -25,6 +25,9 @@ export interface LockModelSpec {
     | 'Entry';
   protocol: string;
   firmware: string;
+  latestFirmware: string;
+  firmwareSizeKb: number;
+  firmwareChangelog: string;
   tagline: string;
   badgeColor: 'gray' | 'blue' | 'indigo' | 'amber' | 'green' | 'orange';
   capabilities: LockCapability[];
@@ -39,6 +42,10 @@ export const LOCK_MODELS: Record<LockModelId, LockModelSpec> = {
     tier: 'Flagship',
     protocol: 'Matter + Thread + UWB',
     firmware: 'v4.2.1',
+    latestFirmware: 'v4.3.0',
+    firmwareSizeKb: 412,
+    firmwareChangelog:
+      'Faster UWB proximity handover, lower BLE standby draw & AES-256-GCM key rotation patch.',
     tagline:
       'Hands-free UWB shackle release, NFC tap, 3D fingerprint & Guest OTP.',
     badgeColor: 'indigo',
@@ -74,6 +81,10 @@ export const LOCK_MODELS: Record<LockModelId, LockModelSpec> = {
     tier: 'Pro',
     protocol: 'BLE 5.3 + Wi-Fi Bridge',
     firmware: 'v3.4.2',
+    latestFirmware: 'v3.5.0',
+    firmwareSizeKb: 328,
+    firmwareChangelog:
+      'Improved capacitive fingerprint accuracy in rain & faster shackle solenoid release.',
     tagline:
       'Capacitive fingerprint padlock with temporary access PINs & cut alarm.',
     badgeColor: 'blue',
@@ -98,6 +109,10 @@ export const LOCK_MODELS: Record<LockModelId, LockModelSpec> = {
     tier: 'Logistics',
     protocol: 'LTE-M + BLE 5.3',
     firmware: 'v3.6.0',
+    latestFirmware: 'v3.7.1',
+    firmwareSizeKb: 486,
+    firmwareChangelog:
+      '3-axis impact calibration tuning & LTE-M low-signal telemetry retry optimization.',
     tagline:
       'Logistics container padlock with courier OTP PIN, NFC badge, shock sensor & GPS.',
     badgeColor: 'orange',
@@ -130,6 +145,10 @@ export const LOCK_MODELS: Record<LockModelId, LockModelSpec> = {
     tier: 'Outdoor Solar',
     protocol: 'Zigbee 3.0 + BLE 5.3',
     firmware: 'v2.8.0',
+    latestFirmware: 'v2.9.2',
+    firmwareSizeKb: 274,
+    firmwareChangelog:
+      'MPPT solar trickle efficiency +14% & IP68 enclosure moisture sensor calibration.',
     tagline:
       'IP68 weatherproof gate padlock with solar trickle strip & acoustic finder.',
     badgeColor: 'green',
@@ -154,6 +173,10 @@ export const LOCK_MODELS: Record<LockModelId, LockModelSpec> = {
     tier: 'Industrial',
     protocol: 'LoRaWAN + BLE 5.3',
     firmware: 'v3.9.0',
+    latestFirmware: 'v4.0.0',
+    firmwareSizeKb: 448,
+    firmwareChangelog:
+      'Dual-Auth handshake hardening & 110 dB tamper siren anti-mute firmware patch.',
     tagline:
       'Boron-steel shackle padlock with Dual-Auth shield, NFC keycard & 110dB siren.',
     badgeColor: 'amber',
@@ -185,6 +208,10 @@ export const LOCK_MODELS: Record<LockModelId, LockModelSpec> = {
     tier: 'Entry',
     protocol: 'BLE 5.3',
     firmware: 'v2.1.4',
+    latestFirmware: 'v2.2.0',
+    firmwareSizeKb: 196,
+    firmwareChangelog:
+      'BLE 5.3 connection stability & extended battery voltage telemetry accuracy.',
     tagline:
       'Compact steel-shackle padlock with Auto-Relock & 85 dB acoustic finder.',
     badgeColor: 'gray',
@@ -198,6 +225,34 @@ export const LOCK_MODELS: Record<LockModelId, LockModelSpec> = {
 };
 
 export const LOCK_MODEL_LIST: LockModelSpec[] = Object.values(LOCK_MODELS);
+
+export const SITE_ZONE_PRESETS = [
+  'Warehouse',
+  'Loading Dock',
+  'Yard',
+  'Logistics',
+  'Server Room',
+  'Rooftop',
+  'Tool Bay',
+  'Perimeter',
+] as const;
+
+export function parseSemver(version: string): [number, number, number] {
+  const cleaned = version.trim().replace(/^v/i, '');
+  const parts = cleaned.split('.').map((p) => Number.parseInt(p, 10) || 0);
+  return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0];
+}
+
+export function isFirmwareUpdateAvailable(
+  current: string,
+  latest: string,
+): boolean {
+  const [cMaj, cMin, cPat] = parseSemver(current);
+  const [lMaj, lMin, lPat] = parseSemver(latest);
+  if (lMaj !== cMaj) return lMaj > cMaj;
+  if (lMin !== cMin) return lMin > cMin;
+  return lPat > cPat;
+}
 
 export function resolveLockModel(model?: string): LockModelSpec {
   if (model && model in LOCK_MODELS) {

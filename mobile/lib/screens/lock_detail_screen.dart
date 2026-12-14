@@ -11,6 +11,7 @@ import '../models/lock_model.dart';
 import '../services/auth_service.dart';
 import '../services/lock_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/device_config_section.dart';
 import '../widgets/state_views.dart';
 
 class LockDetailScreen extends StatefulWidget {
@@ -420,81 +421,89 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
     final borderColor =
         isDark ? SmartHomeColors.darkBorder : SmartHomeColors.lightBorder;
 
-    return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 60,
-        centerTitle: false,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: borderColor),
-        ),
-        leading: IconButton(
-          onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Symbols.arrow_back_rounded, size: 22),
-        ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              widget.initialLock?.name ?? 'Smart Padlock',
-              style: textTheme.titleMedium?.copyWith(fontSize: 15.5),
+    return StreamBuilder<SmartLock?>(
+      stream: _lockStream,
+      initialData: widget.initialLock,
+      builder: (context, lockSnapshot) {
+        final activeLock = lockSnapshot.data ?? widget.initialLock;
+
+        return Scaffold(
+          appBar: AppBar(
+            toolbarHeight: 60,
+            centerTitle: false,
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(1),
+              child: Container(height: 1, color: borderColor),
             ),
-            if (widget.initialLock != null)
-              Text(
-                '${widget.initialLock!.model.displayName} · ${widget.initialLock!.serial}',
-                style: textTheme.bodySmall?.copyWith(
-                  fontSize: 11,
-                  color: colorScheme.onSurfaceVariant,
+            leading: IconButton(
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Symbols.arrow_back_rounded, size: 22),
+            ),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  activeLock?.name ?? 'Smart Padlock',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.titleMedium?.copyWith(fontSize: 15.5),
                 ),
-              ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Hardware info',
-            onPressed: () {
-              final lock = widget.initialLock;
-              _toast(
-                lock != null
-                    ? '${lock.serial} · FW ${lock.firmware} · ${lock.model.protocol}'
-                    : 'AES-256 encrypted',
-              );
-            },
-            icon: const Icon(Symbols.info_rounded, size: 20),
+                if (activeLock != null)
+                  Text(
+                    '${activeLock.model.displayName} · ${activeLock.zone}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodySmall?.copyWith(
+                      fontSize: 11,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+            actions: [
+              if (activeLock != null)
+                IconButton(
+                  tooltip: 'Rename & settings',
+                  onPressed: () => showRenameZoneSheet(
+                    context: context,
+                    lock: activeLock,
+                    lockService: widget.lockService,
+                  ),
+                  icon: const Icon(Symbols.edit_rounded, size: 19),
+                ),
+              const SizedBox(width: 6),
+            ],
           ),
-          const SizedBox(width: 6),
-        ],
-      ),
-      body: StreamBuilder<SmartLock?>(
-        stream: _lockStream,
-        initialData: widget.initialLock,
-        builder: (context, lockSnapshot) {
-          if (lockSnapshot.hasError) {
-            final err = lockSnapshot.error!;
-            return ErrorStateView(
-              title: isLikelyNetworkError(err)
-                  ? 'No internet connection'
-                  : 'Failed to load lock',
-              message: describeFirestoreError(err),
-              isNetworkError: isLikelyNetworkError(err),
-              onRetry: _retry,
-            );
-          }
+          body: Builder(
+            builder: (context) {
+              if (lockSnapshot.hasError) {
+                final err = lockSnapshot.error!;
+                return ErrorStateView(
+                  title: isLikelyNetworkError(err)
+                      ? 'No internet connection'
+                      : 'Failed to load lock',
+                  message: describeFirestoreError(err),
+                  isNetworkError: isLikelyNetworkError(err),
+                  onRetry: _retry,
+                );
+              }
 
-          if (lockSnapshot.connectionState == ConnectionState.waiting &&
-              !lockSnapshot.hasData) {
-            return const LoadingStateView(message: 'Syncing smart padlock...');
-          }
+              if (lockSnapshot.connectionState == ConnectionState.waiting &&
+                  !lockSnapshot.hasData) {
+                return const LoadingStateView(
+                  message: 'Syncing smart padlock...',
+                );
+              }
 
-          final lock = lockSnapshot.data;
-          if (lock == null) {
-            return const EmptyStateView(
-              icon: Symbols.home_iot_device_rounded,
-              title: 'Lock not found',
-              subtitle: 'This smart padlock may have been removed.',
-            );
-          }
+              final lock = lockSnapshot.data;
+              if (lock == null) {
+                return const EmptyStateView(
+                  icon: Symbols.lock_rounded,
+                  title: 'Padlock not found',
+                  subtitle: 'This smart padlock may have been removed.',
+                );
+              }
 
           final quickModes = _buildQuickModes(lock);
           final cd = _actuatorCooldownSeconds;
@@ -1286,9 +1295,20 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
                 const SizedBox(height: 12),
               ],
 
-              const SizedBox(height: 10),
+              const SizedBox(height: 14),
 
-              // 5. RECENT ACTIVITY TIMELINE (Latest 10)
+              // 5. DEVICE CONFIGURATION, OTA FIRMWARE & MAINTENANCE
+              DeviceConfigSection(
+                lock: lock,
+                lockService: widget.lockService,
+                onDeleted: () {
+                  if (mounted) Navigator.of(context).pop();
+                },
+              ),
+
+              const SizedBox(height: 18),
+
+              // 6. RECENT ACTIVITY TIMELINE (Latest 10)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Row(
@@ -1347,7 +1367,7 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
                         icon: Symbols.history_rounded,
                         title: 'No activity yet',
                         subtitle:
-                            'Tap the dial orb to lock or unlock this padlock.',
+                            'Tap the lock button above to lock or unlock this padlock.',
                       ),
                     );
                   }
@@ -1466,8 +1486,10 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
               ),
             ],
           );
-        },
-      ),
+            },
+          ),
+        );
+      },
     );
   }
 }
@@ -1502,8 +1524,15 @@ class _DialStepButton extends StatelessWidget {
         width: 34,
         height: 34,
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF26203B) : SmartHomeColors.lightCanvas,
+          color: isDark
+              ? SmartHomeColors.darkCanvas
+              : SmartHomeColors.lightSubtleSurface,
           shape: BoxShape.circle,
+          border: Border.all(
+            color: isDark
+                ? SmartHomeColors.darkBorder
+                : SmartHomeColors.lightBorder,
+          ),
         ),
         child: Icon(
           icon,

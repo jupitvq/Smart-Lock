@@ -42,6 +42,10 @@ enum LockModelType {
     tier: 'Flagship',
     protocol: 'Matter + UWB',
     firmware: 'v4.2.1',
+    latestFirmware: 'v4.3.0',
+    firmwareSizeKb: 412,
+    firmwareChangelog:
+        'Faster UWB proximity handover, lower BLE standby draw & AES-256-GCM key rotation patch.',
     tagline:
         'Hands-free UWB shackle release, NFC tap, 3D fingerprint & Guest OTP.',
     capabilities: [
@@ -67,6 +71,10 @@ enum LockModelType {
     tier: 'Pro',
     protocol: 'BLE 5.3 + Wi-Fi',
     firmware: 'v3.4.2',
+    latestFirmware: 'v3.5.0',
+    firmwareSizeKb: 328,
+    firmwareChangelog:
+        'Improved capacitive fingerprint accuracy in rain & faster shackle solenoid release.',
     tagline:
         'Capacitive fingerprint padlock with temporary access PINs & cut alarm.',
     capabilities: [
@@ -90,6 +98,10 @@ enum LockModelType {
     tier: 'Logistics',
     protocol: 'LTE-M + BLE',
     firmware: 'v3.6.0',
+    latestFirmware: 'v3.7.1',
+    firmwareSizeKb: 486,
+    firmwareChangelog:
+        '3-axis impact calibration tuning & LTE-M low-signal telemetry retry optimization.',
     tagline:
         'Logistics container padlock with courier OTP PIN, NFC badge, shock sensor & GPS.',
     capabilities: [
@@ -115,6 +127,10 @@ enum LockModelType {
     tier: 'Outdoor Solar',
     protocol: 'Zigbee + BLE',
     firmware: 'v2.8.0',
+    latestFirmware: 'v2.9.2',
+    firmwareSizeKb: 274,
+    firmwareChangelog:
+        'MPPT solar trickle efficiency +14% & IP68 enclosure moisture sensor calibration.',
     tagline:
         'IP68 weatherproof gate padlock with solar trickle strip & finder beep.',
     capabilities: [
@@ -137,6 +153,10 @@ enum LockModelType {
     tier: 'Industrial',
     protocol: 'LoRaWAN + BLE',
     firmware: 'v3.9.0',
+    latestFirmware: 'v4.0.0',
+    firmwareSizeKb: 448,
+    firmwareChangelog:
+        'Dual-Auth handshake hardening & 110 dB tamper siren anti-mute firmware patch.',
     tagline:
         'Boron-steel shackle padlock with Dual-Auth shield, NFC keycard & 110dB siren.',
     capabilities: [
@@ -161,6 +181,10 @@ enum LockModelType {
     tier: 'Entry',
     protocol: 'BLE 5.3',
     firmware: 'v2.1.4',
+    latestFirmware: 'v2.2.0',
+    firmwareSizeKb: 196,
+    firmwareChangelog:
+        'BLE 5.3 connection stability & extended battery voltage telemetry accuracy.',
     tagline:
         'Compact steel-shackle padlock with Auto-Relock & 85 dB acoustic finder.',
     capabilities: [
@@ -181,6 +205,9 @@ enum LockModelType {
     required this.tier,
     required this.protocol,
     required this.firmware,
+    required this.latestFirmware,
+    required this.firmwareSizeKb,
+    required this.firmwareChangelog,
     required this.tagline,
     required this.capabilities,
     required this.featureLabels,
@@ -192,6 +219,9 @@ enum LockModelType {
   final String tier;
   final String protocol;
   final String firmware;
+  final String latestFirmware;
+  final int firmwareSizeKb;
+  final String firmwareChangelog;
   final String tagline;
   final List<LockCapability> capabilities;
   final List<String> featureLabels;
@@ -375,6 +405,8 @@ class SmartLock {
 
   bool get isLocked => status == LockStatus.locked;
   bool get isLowBattery => battery < kLowBatteryThreshold;
+  bool get hasFirmwareUpdate =>
+      isFirmwareUpdateAvailable(firmware, model.latestFirmware);
   bool supports(LockCapability cap) => model.supports(cap);
 
   factory SmartLock.fromFirestore(
@@ -494,4 +526,33 @@ List<DiscoveredIotDevice> discoverNearbyMockLocks() {
       distanceLabel: '4.2m away',
     ),
   ];
+}
+
+const List<String> kSiteZonePresets = <String>[
+  'Warehouse',
+  'Loading Dock',
+  'Yard',
+  'Logistics',
+  'Server Room',
+  'Rooftop',
+  'Tool Bay',
+  'Perimeter',
+];
+
+List<int> parseSemver(String version) {
+  final cleaned = version.trim().replaceFirst(RegExp(r'^[vV]'), '');
+  final parts = cleaned.split('.');
+  return [
+    int.tryParse(parts.isNotEmpty ? parts[0] : '') ?? 0,
+    int.tryParse(parts.length > 1 ? parts[1] : '') ?? 0,
+    int.tryParse(parts.length > 2 ? parts[2] : '') ?? 0,
+  ];
+}
+
+bool isFirmwareUpdateAvailable(String current, String latest) {
+  final c = parseSemver(current);
+  final l = parseSemver(latest);
+  if (l[0] != c[0]) return l[0] > c[0];
+  if (l[1] != c[1]) return l[1] > c[1];
+  return l[2] > c[2];
 }

@@ -193,6 +193,62 @@ class LockService {
     }
   }
 
+  Future<void> updateLockConfig({
+    required String lockId,
+    String? name,
+    String? zone,
+    String? firmware,
+    int? battery,
+  }) async {
+    final payload = <String, dynamic>{
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+
+    if (name != null) {
+      final trimmed = name.trim();
+      if (trimmed.isEmpty || trimmed.length > 100) {
+        throw const LockServiceException(
+          'Padlock name must be between 1 and 100 characters.',
+        );
+      }
+      payload['name'] = trimmed;
+    }
+    if (zone != null) {
+      final trimmed = zone.trim();
+      payload['zone'] = trimmed.isEmpty ? 'Warehouse' : trimmed;
+    }
+    if (firmware != null) {
+      payload['firmware'] = firmware.trim();
+    }
+    if (battery != null) {
+      payload['battery'] = battery.clamp(0, 100);
+    }
+
+    try {
+      await _locksRef.doc(lockId).update(payload).timeout(_writeTimeout);
+    } on TimeoutException {
+      throw const LockServiceException(
+        'No internet connection. Padlock settings were not saved.',
+        isNetworkError: true,
+      );
+    } on FirebaseException catch (e) {
+      throw _mapWriteError(e);
+    }
+  }
+
+  Future<void> deleteLock(String lockId) async {
+    try {
+      await _locksRef.doc(lockId).delete().timeout(_writeTimeout);
+    } on TimeoutException {
+      throw const LockServiceException(
+        'No internet connection. Unable to remove padlock.',
+        isNetworkError: true,
+      );
+    } on FirebaseException catch (e) {
+      throw _mapWriteError(e);
+    }
+  }
+
   LockServiceException _mapWriteError(FirebaseException e) {
     if (e.code == 'unavailable' || e.code == 'deadline-exceeded') {
       return const LockServiceException(

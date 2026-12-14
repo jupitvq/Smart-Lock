@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link as RouterLink, useParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import {
   Activity,
   AlertCircle,
@@ -61,12 +61,14 @@ import {
 import { StatusBadge } from '@/components/StatusBadge';
 import { BatteryIndicator } from '@/components/BatteryIndicator';
 import { LockToggleButton } from '@/components/LockToggleButton';
+import { LockSettingsCard } from '@/components/LockSettingsCard';
 import type { LockActivity, LockFeatures, SmartLock } from '@/types/lock';
 
 const RECENT_ACTIVITY_LIMIT = 10;
 
 export function LockDetailPage() {
   const { lockId } = useParams<{ lockId: string }>();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { startCooldown, getRemaining } = useCooldown();
 
@@ -1000,6 +1002,9 @@ export function LockDetailPage() {
               </Grid>
             </Card.Body>
           </Card.Root>
+
+          {/* DEVICE CONFIGURATION, OTA FIRMWARE & MAINTENANCE */}
+          <LockSettingsCard lock={lock} onDeleted={() => navigate('/')} />
 
           {/* 10 Most Recent Activities */}
           <Card.Root variant="outline">
