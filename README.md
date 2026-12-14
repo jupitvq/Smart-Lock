@@ -2,6 +2,12 @@
 
 A full-stack **Lock Manager** application for smart padlocks built with **Firebase Authentication + Cloud Firestore** (free **Spark** plan, no Cloud Functions), a **React + Vite + Park UI** web console, and a **Flutter (FlutterFire + Material 3)** mobile app.
 
+## Live Deployment (Firebase Spark Plan)
+- **Web App (Firebase Hosting)**: https://smart-padlock-e4b34.web.app
+- **Android APK (GitHub Releases)**: https://github.com/jupitvq/Smart-Lock/releases
+- **Demo Credentials**: `test@example.com` / `password`
+- **Firebase Project**: `smart-padlock-e4b34` (Spark plan — Authentication + Cloud Firestore + Hosting)
+
 ---
 
 ## Features Implemented

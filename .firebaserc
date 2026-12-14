@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "demo-smart-lock"
+    "default": "smart-padlock-e4b34",
+    "demo": "demo-smart-lock"
   }
 }
