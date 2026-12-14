@@ -7,29 +7,47 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  updateDoc,
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { db } from '@/lib/firebase';
+import {
+  generateGuestPin,
+  hasCapability,
+  resolveLockModel,
+} from '@/lib/lockModels';
 import type {
   ActivityFirestoreData,
   LockActivity,
+  LockFeatures,
   LockFirestoreData,
   LockStatus,
   NewLockInput,
   SmartLock,
-} from '../types/lock';
+} from '@/types/lock';
 
 const LOCKS_COLLECTION = 'locks';
 const ACTIVITIES_SUBCOLLECTION = 'activities';
 
 function mapLock(id: string, data: LockFirestoreData): SmartLock {
+  const spec = resolveLockModel(data.model);
   return {
     id,
     name: data.name,
     serial: data.serial,
     status: data.status,
     battery: data.battery,
+    model: spec.id,
+    room: data.room || 'General',
+    firmware: data.firmware || spec.firmware,
+    signalStrength:
+      typeof data.signalStrength === 'number' ? data.signalStrength : -52,
+    guestPin: data.guestPin,
+    features: {
+      ...spec.defaultFeatures,
+      ...(data.features ?? {}),
+    },
     updatedAt: data.updatedAt ? data.updatedAt.toDate() : null,
   };
 }
@@ -142,12 +160,40 @@ export async function toggleLockStatus(
 }
 
 export async function createLock(input: NewLockInput): Promise<string> {
-  const docRef = await addDoc(collection(db, LOCKS_COLLECTION), {
+  const spec = resolveLockModel(input.model);
+  const payload: Record<string, unknown> = {
     name: input.name.trim(),
     serial: input.serial.trim(),
     status: input.status,
     battery: input.battery,
+    model: spec.id,
+    room: input.room?.trim() || 'Main Area',
+    firmware: spec.firmware,
+    signalStrength: -48,
+    features: {
+      ...spec.defaultFeatures,
+      ...(input.features ?? {}),
+    },
+    updatedAt: serverTimestamp(),
+  };
+
+  if (hasCapability(spec.id, 'guestPin')) {
+    payload.guestPin = generateGuestPin();
+  }
+
+  const docRef = await addDoc(collection(db, LOCKS_COLLECTION), payload);
+  return docRef.id;
+}
+
+export async function updateLockFeatures(
+  lockId: string,
+  nextFeatures: LockFeatures,
+  extra?: { guestPin?: string },
+): Promise<void> {
+  const lockRef = doc(db, LOCKS_COLLECTION, lockId);
+  await updateDoc(lockRef, {
+    features: nextFeatures,
+    ...(extra?.guestPin ? { guestPin: extra.guestPin } : {}),
     updatedAt: serverTimestamp(),
   });
-  return docRef.id;
 }

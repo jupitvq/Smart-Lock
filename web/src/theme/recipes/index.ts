@@ -1,3 +1,7 @@
+import { segmentGroup } from "./segment-group";
+import { slider } from "./slider";
+import { tabs } from "./tabs";
+import { switchRecipe } from "./switch";
 import { absoluteCenter } from './absolute-center';
 import { alert } from './alert';
 import { badge } from './badge';
@@ -39,4 +43,8 @@ export const slotRecipes = {
   inputGroup,
   progress,
   radioCardGroup,
+  segmentGroup,
+  slider,
+  switchRecipe,
+  tabs,
 };

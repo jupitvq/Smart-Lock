@@ -2,12 +2,35 @@ import type { Timestamp } from 'firebase/firestore';
 
 export type LockStatus = 'locked' | 'unlocked';
 
+export type LockModelId =
+  | 'core-mini'
+  | 'sentinel-bio'
+  | 'aegis-uwb'
+  | 'titan-vault';
+
+export interface LockFeatures {
+  autoLockEnabled?: boolean;
+  autoLockSeconds?: number;
+  biometricEnabled?: boolean;
+  proximityUnlockEnabled?: boolean;
+  proximityRangeMeters?: number;
+  nfcEnabled?: boolean;
+  tamperAlarmEnabled?: boolean;
+  dualAuthEnabled?: boolean;
+}
+
 export interface SmartLock {
   id: string;
   name: string;
   serial: string;
   status: LockStatus;
   battery: number;
+  model: LockModelId;
+  room: string;
+  firmware: string;
+  signalStrength: number;
+  guestPin?: string;
+  features: LockFeatures;
   updatedAt: Date | null;
 }
 
@@ -23,6 +46,12 @@ export interface LockFirestoreData {
   serial: string;
   status: LockStatus;
   battery: number;
+  model?: LockModelId;
+  room?: string;
+  firmware?: string;
+  signalStrength?: number;
+  guestPin?: string;
+  features?: LockFeatures;
   updatedAt?: Timestamp | null;
 }
 
@@ -37,4 +66,7 @@ export interface NewLockInput {
   serial: string;
   status: LockStatus;
   battery: number;
+  model: LockModelId;
+  room?: string;
+  features?: LockFeatures;
 }

@@ -5,14 +5,18 @@ import {
   AlertTriangle,
   ChevronRight,
   Clock,
+  Cpu,
   Lock,
   Plus,
+  Radar,
   Search,
+  Signal,
   X,
 } from 'lucide-react';
 import { Box, Center, Flex, Grid, HStack, Stack } from 'styled-system/jsx';
 import {
   Alert,
+  Badge,
   Button,
   Card,
   CloseButton,
@@ -23,6 +27,7 @@ import {
   Input,
   InputGroup,
   Link,
+  SegmentGroup,
   Spinner,
   Text,
 } from '@/components/ui';
@@ -31,12 +36,15 @@ import {
   subscribeToLocks,
   toggleLockStatus,
 } from '@/services/lockService';
+import { resolveLockModel } from '@/lib/lockModels';
 import { formatRelativeTime, isLowBattery } from '@/lib/validation';
 import { StatusBadge } from '@/components/StatusBadge';
 import { BatteryIndicator } from '@/components/BatteryIndicator';
 import { LockToggleButton } from '@/components/LockToggleButton';
 import { AddLockModal } from '@/components/AddLockModal';
 import type { SmartLock } from '@/types/lock';
+
+type LockFilter = 'all' | 'locked' | 'unlocked' | 'low';
 
 export function LockListPage() {
   const { user } = useAuth();
@@ -45,9 +53,13 @@ export function LockListPage() {
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [filter, setFilter] = useState<LockFilter>('all');
   const [togglingIds, setTogglingIds] = useState<Set<string>>(() => new Set());
   const togglingRef = useRef<Set<string>>(new Set());
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [modalState, setModalState] = useState<{
+    open: boolean;
+    tab: 'pair' | 'manual';
+  }>({ open: false, tab: 'pair' });
 
   useEffect(() => {
     setLoading(true);
@@ -68,13 +80,20 @@ export function LockListPage() {
 
   const filteredLocks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return locks;
-    return locks.filter(
-      (lock) =>
+    return locks.filter((lock) => {
+      if (filter === 'locked' && lock.status !== 'locked') return false;
+      if (filter === 'unlocked' && lock.status !== 'unlocked') return false;
+      if (filter === 'low' && !isLowBattery(lock.battery)) return false;
+      if (!q) return true;
+      const spec = resolveLockModel(lock.model);
+      return (
         lock.name.toLowerCase().includes(q) ||
-        lock.serial.toLowerCase().includes(q),
-    );
-  }, [locks, searchQuery]);
+        lock.serial.toLowerCase().includes(q) ||
+        spec.name.toLowerCase().includes(q) ||
+        lock.room.toLowerCase().includes(q)
+      );
+    });
+  }, [locks, searchQuery, filter]);
 
   const stats = useMemo(() => {
     const lockedCount = locks.filter((l) => l.status === 'locked').length;
@@ -121,21 +140,35 @@ export function LockListPage() {
             Smart Locks
           </Heading>
           <Text fontSize="sm" color="fg.muted">
-            Monitor battery health and lock or unlock devices in real time.
+            Monitor battery health, hardware models, and lock controls in real
+            time.
           </Text>
         </Stack>
 
-        <Button
-          variant="solid"
-          size="md"
-          colorPalette="indigo"
-          onClick={() => setIsAddModalOpen(true)}
-        >
-          <Icon size="sm">
-            <Plus />
-          </Icon>
-          Add Lock
-        </Button>
+        <HStack gap="2.5">
+          <Button
+            variant="outline"
+            size="md"
+            colorPalette="indigo"
+            onClick={() => setModalState({ open: true, tab: 'pair' })}
+          >
+            <Icon size="sm">
+              <Radar />
+            </Icon>
+            Auto-Pair
+          </Button>
+          <Button
+            variant="solid"
+            size="md"
+            colorPalette="indigo"
+            onClick={() => setModalState({ open: true, tab: 'manual' })}
+          >
+            <Icon size="sm">
+              <Plus />
+            </Icon>
+            Add Lock
+          </Button>
+        </HStack>
       </Flex>
 
       {/* Summary stat cards */}
@@ -228,41 +261,74 @@ export function LockListPage() {
         </Alert.Root>
       )}
 
-      {/* Park UI InputGroup search bar */}
-      <InputGroup
-        w="full"
-        startElement={
-          <Icon size="sm" color="fg.subtle">
-            <Search />
-          </Icon>
-        }
-        endElement={
-          searchQuery ? (
-            <IconButton
-              variant="plain"
-              size="xs"
-              colorPalette="gray"
-              onClick={() => setSearchQuery('')}
-              aria-label="Clear search"
-              pointerEvents="auto"
-            >
-              <Icon size="xs">
-                <X />
-              </Icon>
-            </IconButton>
-          ) : undefined
-        }
+      {/* Search + SegmentGroup Filter bar */}
+      <Flex
+        direction={{ base: 'column', md: 'row' }}
+        gap="3"
+        align={{ base: 'stretch', md: 'center' }}
       >
-        <Input
-          type="search"
-          size="lg"
-          bg="gray.surface.bg"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search locks by name or serial (e.g., Warehouse or LK000123)..."
-          aria-label="Search locks by name or serial"
-        />
-      </InputGroup>
+        <Box flex="1">
+          <InputGroup
+            w="full"
+            startElement={
+              <Icon size="sm" color="fg.subtle">
+                <Search />
+              </Icon>
+            }
+            endElement={
+              searchQuery ? (
+                <IconButton
+                  variant="plain"
+                  size="xs"
+                  colorPalette="gray"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  pointerEvents="auto"
+                >
+                  <Icon size="xs">
+                    <X />
+                  </Icon>
+                </IconButton>
+              ) : undefined
+            }
+          >
+            <Input
+              type="search"
+              size="md"
+              bg="gray.surface.bg"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search by name, serial (LK000123), room, or model..."
+              aria-label="Search locks by name or serial"
+            />
+          </InputGroup>
+        </Box>
+
+        <SegmentGroup.Root
+          value={filter}
+          onValueChange={(details) => {
+            if (
+              details.value === 'all' ||
+              details.value === 'locked' ||
+              details.value === 'unlocked' ||
+              details.value === 'low'
+            ) {
+              setFilter(details.value);
+            }
+          }}
+          size="sm"
+        >
+          <SegmentGroup.Indicator />
+          <SegmentGroup.Items
+            items={[
+              { value: 'all', label: 'All' },
+              { value: 'locked', label: 'Locked' },
+              { value: 'unlocked', label: 'Unlocked' },
+              { value: 'low', label: 'Low Battery' },
+            ]}
+          />
+        </SegmentGroup.Root>
+      </Flex>
 
       {/* Content states */}
       {loading ? (
@@ -310,20 +376,20 @@ export function LockListPage() {
                   No smart locks yet
                 </Heading>
                 <Text fontSize="sm" color="fg.muted" maxW="sm">
-                  Add your first padlock or run the seed script to populate sample
-                  locks.
+                  Auto-pair a nearby BLE / Matter padlock or add one manually.
                 </Text>
-                <Button
-                  variant="solid"
-                  colorPalette="indigo"
-                  mt="1"
-                  onClick={() => setIsAddModalOpen(true)}
-                >
-                  <Icon size="sm">
-                    <Plus />
-                  </Icon>
-                  Add Lock
-                </Button>
+                <HStack gap="2.5" mt="1">
+                  <Button
+                    variant="solid"
+                    colorPalette="indigo"
+                    onClick={() => setModalState({ open: true, tab: 'pair' })}
+                  >
+                    <Icon size="sm">
+                      <Radar />
+                    </Icon>
+                    Auto-Pair Lock
+                  </Button>
+                </HStack>
               </Stack>
             </Center>
           </Card.Body>
@@ -337,19 +403,22 @@ export function LockListPage() {
                   <Search />
                 </Icon>
                 <Heading as="h2" textStyle="md">
-                  No locks match &ldquo;{searchQuery}&rdquo;
+                  No matching locks found
                 </Heading>
                 <Text fontSize="sm" color="fg.muted">
-                  Try searching by a different name or serial number.
+                  Try clearing your search or switching the status filter.
                 </Text>
                 <Button
                   variant="outline"
                   colorPalette="gray"
                   size="sm"
                   mt="1"
-                  onClick={() => setSearchQuery('')}
+                  onClick={() => {
+                    setSearchQuery('');
+                    setFilter('all');
+                  }}
                 >
-                  Clear search
+                  Reset filters
                 </Button>
               </Stack>
             </Center>
@@ -359,6 +428,7 @@ export function LockListPage() {
         <Grid columns={{ base: 1, md: 2, lg: 3 }} gap="4">
           {filteredLocks.map((lock) => {
             const low = isLowBattery(lock.battery);
+            const spec = resolveLockModel(lock.model);
             return (
               <Card.Root
                 key={lock.id}
@@ -377,26 +447,81 @@ export function LockListPage() {
                           </RouterLink>
                         </Link>
                       </Card.Title>
-                      <Box>
+                      <HStack gap="2" flexWrap="wrap">
                         <Code size="sm" variant="subtle">
                           {lock.serial}
                         </Code>
-                      </Box>
+                        <Badge size="sm" variant="outline" colorPalette="indigo">
+                          <Icon size="xs">
+                            <Cpu />
+                          </Icon>
+                          {spec.name}
+                        </Badge>
+                      </HStack>
                     </Stack>
                     <StatusBadge status={lock.status} />
                   </Flex>
                 </Card.Header>
 
-                <Card.Body pb="4" gap="3.5">
+                <Card.Body pb="4" gap="3">
                   <BatteryIndicator battery={lock.battery} />
-                  <HStack gap="1.5" color="fg.muted">
-                    <Icon size="xs">
-                      <Clock />
-                    </Icon>
-                    <Text fontSize="xs" color="fg.muted">
-                      Updated {formatRelativeTime(lock.updatedAt)}
-                    </Text>
+
+                  {/* Model-specific active feature badges */}
+                  <HStack gap="1.5" flexWrap="wrap">
+                    {lock.features.autoLockEnabled && (
+                      <Badge size="sm" variant="subtle" colorPalette="gray">
+                        Auto-Lock {lock.features.autoLockSeconds ?? 30}s
+                      </Badge>
+                    )}
+                    {spec.capabilities.includes('uwbProximity') &&
+                      lock.features.proximityUnlockEnabled && (
+                        <Badge size="sm" variant="subtle" colorPalette="indigo">
+                          UWB Proximity
+                        </Badge>
+                      )}
+                    {spec.capabilities.includes('biometric') &&
+                      lock.features.biometricEnabled && (
+                        <Badge size="sm" variant="subtle" colorPalette="blue">
+                          Biometric
+                        </Badge>
+                      )}
+                    {spec.capabilities.includes('dualAuth') &&
+                      lock.features.dualAuthEnabled && (
+                        <Badge size="sm" variant="subtle" colorPalette="amber">
+                          Dual-Auth
+                        </Badge>
+                      )}
+                    {spec.capabilities.includes('nfcTap') &&
+                      lock.features.nfcEnabled && (
+                        <Badge size="sm" variant="subtle" colorPalette="green">
+                          NFC
+                        </Badge>
+                      )}
                   </HStack>
+
+                  <Flex
+                    align="center"
+                    justify="space-between"
+                    gap="2"
+                    color="fg.muted"
+                  >
+                    <HStack gap="1.5">
+                      <Icon size="xs">
+                        <Clock />
+                      </Icon>
+                      <Text fontSize="xs" color="fg.muted">
+                        {formatRelativeTime(lock.updatedAt)}
+                      </Text>
+                    </HStack>
+                    <HStack gap="1">
+                      <Icon size="xs" color="green.11">
+                        <Signal />
+                      </Icon>
+                      <Text fontSize="xs" color="fg.muted">
+                        {spec.protocol}
+                      </Text>
+                    </HStack>
+                  </Flex>
                 </Card.Body>
 
                 <Card.Footer
@@ -417,7 +542,7 @@ export function LockListPage() {
                   </Box>
                   <Button variant="outline" colorPalette="gray" asChild>
                     <RouterLink to={`/locks/${lock.id}`}>
-                      Details
+                      Controls
                       <Icon size="sm">
                         <ChevronRight />
                       </Icon>
@@ -431,8 +556,9 @@ export function LockListPage() {
       )}
 
       <AddLockModal
-        open={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
+        open={modalState.open}
+        defaultTab={modalState.tab}
+        onClose={() => setModalState((prev) => ({ ...prev, open: false }))}
       />
     </Stack>
   );
