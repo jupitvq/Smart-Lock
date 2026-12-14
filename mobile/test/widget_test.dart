@@ -57,8 +57,17 @@ void main() {
         isTrue,
       );
 
+      expect(
+        LockModelType.visionCam.supports(LockCapability.faceId),
+        isTrue,
+      );
+      expect(
+        LockModelType.solarGate.supports(LockCapability.solarCharge),
+        isTrue,
+      );
+
       final discovered = discoverNearbyMockLocks();
-      expect(discovered.length, 4);
+      expect(discovered.length, 5);
       for (final d in discovered) {
         expect(RegExp(r'^LK[0-9]{6}$').hasMatch(d.serial), isTrue);
       }
