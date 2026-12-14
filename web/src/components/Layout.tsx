@@ -1,6 +1,14 @@
-import type { ReactNode } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
-import { LogOut, Moon, ShieldCheck, Sun } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Link as RouterLink, useLocation } from 'react-router-dom';
+import {
+  Bell,
+  Lock,
+  LogOut,
+  Moon,
+  ShieldCheck,
+  Sun,
+  UserCog,
+} from 'lucide-react';
 import { Box, Container, Flex, HStack } from 'styled-system/jsx';
 import {
   Badge,
@@ -12,11 +20,55 @@ import {
 } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
+import {
+  buildPadlockAlerts,
+  loadAlertPreferences,
+  type AlertPreferences,
+} from '@/lib/alerts';
 import { useEmulator } from '@/lib/firebase';
+import { subscribeToLocks } from '@/services/lockService';
+import type { SmartLock } from '@/types/lock';
 
 export function Layout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const location = useLocation();
+
+  const [locks, setLocks] = useState<SmartLock[]>([]);
+  const [prefs, setPrefs] = useState<AlertPreferences>(() =>
+    loadAlertPreferences(),
+  );
+
+  useEffect(() => {
+    const onPrefsChange = () => setPrefs(loadAlertPreferences());
+    window.addEventListener('smart-lock:alert-prefs-changed', onPrefsChange);
+    return () =>
+      window.removeEventListener(
+        'smart-lock:alert-prefs-changed',
+        onPrefsChange,
+      );
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    return subscribeToLocks(
+      (next) => setLocks(next),
+      () => {},
+    );
+  }, [user]);
+
+  const alertSummary = useMemo(() => {
+    const alerts = buildPadlockAlerts(locks, prefs);
+    return {
+      total: alerts.length,
+      critical: alerts.filter((a) => a.severity === 'critical').length,
+    };
+  }, [locks, prefs]);
+
+  const isLocksRoute =
+    location.pathname === '/' || location.pathname.startsWith('/locks');
+  const isAlertsRoute = location.pathname.startsWith('/alerts');
+  const isAccountRoute = location.pathname.startsWith('/account');
 
   return (
     <Box minH="100vh" bg="gray.2" color="fg.default">
@@ -32,58 +84,121 @@ export function Layout({ children }: { children: ReactNode }) {
       >
         <Container maxW="6xl" px={{ base: '4', sm: '6' }} py="3">
           <Flex align="center" justify="space-between" gap="4">
-            <RouterLink to="/" style={{ textDecoration: 'none' }}>
-              <HStack gap="3">
-                <Flex
-                  h="9"
-                  w="9"
-                  align="center"
-                  justify="center"
-                  borderRadius="l3"
-                  bg="indigo.solid.bg"
-                  color="indigo.solid.fg"
-                  boxShadow="xs"
+            <HStack gap="5">
+              <RouterLink to="/" style={{ textDecoration: 'none' }}>
+                <HStack gap="2.5">
+                  <Flex
+                    h="9"
+                    w="9"
+                    align="center"
+                    justify="center"
+                    borderRadius="l3"
+                    bg="indigo.solid.bg"
+                    color="indigo.solid.fg"
+                    boxShadow="xs"
+                  >
+                    <Icon size="md">
+                      <ShieldCheck />
+                    </Icon>
+                  </Flex>
+                  <Box>
+                    <HStack gap="2">
+                      <Heading as="span" textStyle="md" color="fg.default">
+                        Lock Manager
+                      </Heading>
+                      {useEmulator && (
+                        <Badge
+                          variant="subtle"
+                          size="sm"
+                          colorPalette="indigo"
+                          textTransform="uppercase"
+                        >
+                          Emulator
+                        </Badge>
+                      )}
+                    </HStack>
+                    <Text
+                      fontSize="xs"
+                      color="fg.muted"
+                      display={{ base: 'none', md: 'block' }}
+                    >
+                      Smart Padlock Console
+                    </Text>
+                  </Box>
+                </HStack>
+              </RouterLink>
+
+              <HStack gap="1">
+                <Button
+                  size="sm"
+                  variant={isLocksRoute ? 'subtle' : 'plain'}
+                  colorPalette={isLocksRoute ? 'indigo' : 'gray'}
+                  asChild
                 >
-                  <Icon size="md">
-                    <ShieldCheck />
-                  </Icon>
-                </Flex>
-                <Box>
-                  <HStack gap="2">
-                    <Heading as="span" textStyle="md" color="fg.default">
-                      Lock Manager
-                    </Heading>
-                    {useEmulator && (
+                  <RouterLink to="/">
+                    <Icon size="xs">
+                      <Lock />
+                    </Icon>
+                    <Box as="span" display={{ base: 'none', sm: 'inline' }}>
+                      Padlocks
+                    </Box>
+                  </RouterLink>
+                </Button>
+
+                <Button
+                  size="sm"
+                  variant={isAlertsRoute ? 'subtle' : 'plain'}
+                  colorPalette={isAlertsRoute ? 'indigo' : 'gray'}
+                  asChild
+                >
+                  <RouterLink to="/alerts">
+                    <Icon size="xs">
+                      <Bell />
+                    </Icon>
+                    <Box as="span" display={{ base: 'none', sm: 'inline' }}>
+                      Alerts
+                    </Box>
+                    {alertSummary.total > 0 && (
                       <Badge
-                        variant="subtle"
                         size="sm"
-                        colorPalette="indigo"
-                        textTransform="uppercase"
+                        variant="solid"
+                        colorPalette={
+                          alertSummary.critical > 0 ? 'red' : 'indigo'
+                        }
                       >
-                        Emulator
+                        {alertSummary.total}
                       </Badge>
                     )}
-                  </HStack>
-                  <Text
-                    fontSize="xs"
-                    color="fg.muted"
-                    display={{ base: 'none', sm: 'block' }}
-                  >
-                    Smart Padlock Control Console
-                  </Text>
-                </Box>
-              </HStack>
-            </RouterLink>
+                  </RouterLink>
+                </Button>
 
-            <HStack gap="2.5">
-              {user?.email && (
+                <Button
+                  size="sm"
+                  variant={isAccountRoute ? 'subtle' : 'plain'}
+                  colorPalette={isAccountRoute ? 'indigo' : 'gray'}
+                  asChild
+                >
+                  <RouterLink to="/account">
+                    <Icon size="xs">
+                      <UserCog />
+                    </Icon>
+                    <Box as="span" display={{ base: 'none', sm: 'inline' }}>
+                      Account
+                    </Box>
+                  </RouterLink>
+                </Button>
+              </HStack>
+            </HStack>
+
+            <HStack gap="2">
+              {(user?.displayName || user?.email) && (
                 <Badge
                   variant="surface"
                   size="md"
                   colorPalette="gray"
-                  display={{ base: 'none', md: 'inline-flex' }}
+                  display={{ base: 'none', lg: 'inline-flex' }}
                 >
-                  {user.email}
+                  {user.displayName || user.email}
                 </Badge>
               )}
 
@@ -108,7 +223,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 <Icon size="sm">
                   <LogOut />
                 </Icon>
-                <Box as="span" display={{ base: 'none', sm: 'inline' }}>
+                <Box as="span" display={{ base: 'none', md: 'inline' }}>
                   Sign Out
                 </Box>
               </Button>

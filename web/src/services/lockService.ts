@@ -46,6 +46,11 @@ function mapLock(id: string, data: LockFirestoreData): SmartLock {
     firmware: data.firmware || spec.firmware,
     signalStrength:
       typeof data.signalStrength === 'number' ? data.signalStrength : -52,
+    online: data.online !== false,
+    failedAttempts:
+      typeof data.failedAttempts === 'number' ? data.failedAttempts : 0,
+    tamperAlert: Boolean(data.tamperAlert),
+    tamperReason: data.tamperReason,
     guestPin: data.guestPin,
     features: {
       ...spec.defaultFeatures,
@@ -176,6 +181,9 @@ export async function createLock(input: NewLockInput): Promise<string> {
       typeof input.signalStrength === 'number'
         ? input.signalStrength
         : generateRandomSignalStrength(),
+    online: true,
+    failedAttempts: 0,
+    tamperAlert: false,
     features: {
       ...spec.defaultFeatures,
       ...(input.features ?? {}),
@@ -209,13 +217,17 @@ export interface LockConfigUpdate {
   zone?: string;
   firmware?: string;
   battery?: number;
+  online?: boolean;
+  failedAttempts?: number;
+  tamperAlert?: boolean;
+  tamperReason?: string;
 }
 
 export async function updateLockConfig(
   lockId: string,
   patch: LockConfigUpdate,
 ): Promise<void> {
-  const payload: Record<string, string | number | FieldValue> = {
+  const payload: Record<string, string | number | boolean | FieldValue> = {
     updatedAt: serverTimestamp(),
   };
 
@@ -227,13 +239,25 @@ export async function updateLockConfig(
     payload.name = trimmed;
   }
   if (patch.zone !== undefined) {
-    payload.zone = patch.zone.trim() || 'Warehouse';
+    payload.zone = patch.zone.trim() || 'Unassigned';
   }
   if (patch.firmware !== undefined) {
     payload.firmware = patch.firmware.trim();
   }
   if (patch.battery !== undefined) {
     payload.battery = Math.min(100, Math.max(0, Math.round(patch.battery)));
+  }
+  if (patch.online !== undefined) {
+    payload.online = patch.online;
+  }
+  if (patch.failedAttempts !== undefined) {
+    payload.failedAttempts = Math.max(0, Math.round(patch.failedAttempts));
+  }
+  if (patch.tamperAlert !== undefined) {
+    payload.tamperAlert = patch.tamperAlert;
+  }
+  if (patch.tamperReason !== undefined) {
+    payload.tamperReason = patch.tamperReason;
   }
 
   const lockRef = doc(db, LOCKS_COLLECTION, lockId);

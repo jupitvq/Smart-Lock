@@ -77,6 +77,16 @@ class _LockListScreenState extends State<LockListScreen> {
   Future<void> _handleToggleLock(SmartLock lock) async {
     final user = widget.authService.currentUser;
     if (user == null || _togglingIds.contains(lock.id)) return;
+    if (lock.isOffline) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          content: Text('${lock.name} is offline — reconnect first'),
+        ),
+      );
+      return;
+    }
     final cd = _cooldownSecondsFor(lock.id);
     if (cd > 0) return;
 
@@ -779,13 +789,15 @@ class _CompactPadlockTile extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final isLocked = lock.isLocked;
 
-    final Color tileBg = isLocked
-        ? (isDark
-            ? SmartHomeColors.lockedTileDarkBg
-            : SmartHomeColors.lockedTileLightBg)
-        : (isDark ? SmartHomeColors.darkCard : SmartHomeColors.lightSurface);
+    final Color tileBg = lock.isOffline
+        ? (isDark ? SmartHomeColors.darkCard : SmartHomeColors.lightSurface)
+        : isLocked
+            ? (isDark
+                ? SmartHomeColors.lockedTileDarkBg
+                : SmartHomeColors.lockedTileLightBg)
+            : (isDark ? SmartHomeColors.darkCard : SmartHomeColors.lightSurface);
 
-    final Color tileBorder = lock.isLowBattery
+    final Color tileBorder = (lock.isLowBattery || lock.isOffline || lock.hasSecurityAlert)
         ? (isDark
             ? SmartHomeColors.dangerDarkFg.withValues(alpha: 0.65)
             : SmartHomeColors.dangerLightFg.withValues(alpha: 0.5))
@@ -797,17 +809,25 @@ class _CompactPadlockTile extends StatelessWidget {
                 ? SmartHomeColors.darkBorder
                 : SmartHomeColors.lightBorder);
 
-    final Color accentColor = isLocked
-        ? (isDark ? SmartHomeColors.seedDark : SmartHomeColors.seedLight)
-        : (isDark
-            ? SmartHomeColors.unlockedDarkFg
-            : SmartHomeColors.unlockedLightFg);
+    final Color accentColor = lock.isOffline
+        ? (isDark
+            ? SmartHomeColors.dangerDarkFg
+            : SmartHomeColors.dangerLightFg)
+        : isLocked
+            ? (isDark ? SmartHomeColors.seedDark : SmartHomeColors.seedLight)
+            : (isDark
+                ? SmartHomeColors.unlockedDarkFg
+                : SmartHomeColors.unlockedLightFg);
 
-    final Color iconBg = isLocked
-        ? accentColor.withValues(alpha: isDark ? 0.2 : 0.12)
-        : (isDark
-            ? SmartHomeColors.unlockedDarkBg
-            : SmartHomeColors.unlockedLightBg);
+    final Color iconBg = lock.isOffline
+        ? (isDark
+            ? SmartHomeColors.dangerDarkBg
+            : SmartHomeColors.dangerLightBg)
+        : isLocked
+            ? accentColor.withValues(alpha: isDark ? 0.2 : 0.12)
+            : (isDark
+                ? SmartHomeColors.unlockedDarkBg
+                : SmartHomeColors.unlockedLightBg);
 
     final Color toggleBg = isLocked
         ? accentColor
@@ -877,7 +897,9 @@ class _CompactPadlockTile extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        isLocked ? 'Locked' : 'Open',
+                        lock.isOffline
+                            ? 'Offline'
+                            : (isLocked ? 'Locked' : 'Open'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: textTheme.labelSmall?.copyWith(
@@ -888,7 +910,7 @@ class _CompactPadlockTile extends StatelessWidget {
                       ),
                     ),
                     Material(
-                      color: cooldownSeconds > 0
+                      color: (cooldownSeconds > 0 || lock.isOffline)
                           ? (isDark
                               ? Colors.white.withValues(alpha: 0.08)
                               : SmartHomeColors.lightSubtleSurface)
@@ -912,23 +934,32 @@ class _CompactPadlockTile extends StatelessWidget {
                                       color: toggleFg,
                                     ),
                                   )
-                                : cooldownSeconds > 0
-                                    ? Text(
-                                        '${cooldownSeconds}s',
-                                        style: textTheme.labelSmall?.copyWith(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
+                                : lock.isOffline
+                                    ? Icon(
+                                        Symbols.wifi_off_rounded,
+                                        size: 15,
+                                        color: colorScheme.onSurfaceVariant,
                                       )
-                                    : Icon(
-                                        isLocked
-                                            ? Symbols.lock_rounded
-                                            : Symbols.lock_open_right_rounded,
-                                        size: 16,
-                                        fill: isLocked ? 1 : 0,
-                                        color: toggleFg,
-                                      ),
+                                    : cooldownSeconds > 0
+                                        ? Text(
+                                            '${cooldownSeconds}s',
+                                            style: textTheme.labelSmall
+                                                ?.copyWith(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w600,
+                                              color:
+                                                  colorScheme.onSurfaceVariant,
+                                            ),
+                                          )
+                                        : Icon(
+                                            isLocked
+                                                ? Symbols.lock_rounded
+                                                : Symbols
+                                                    .lock_open_right_rounded,
+                                            size: 16,
+                                            fill: isLocked ? 1 : 0,
+                                            color: toggleFg,
+                                          ),
                           ),
                         ),
                       ),
@@ -960,7 +991,37 @@ class _CompactPadlockTile extends StatelessWidget {
                         fontSize: 11,
                       ),
                     ),
-                    if (lock.hasFirmwareUpdate) ...[
+                    if (lock.hasSecurityAlert) ...[
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Icon(
+                            Symbols.crisis_alert_rounded,
+                            size: 11.5,
+                            color: isDark
+                                ? SmartHomeColors.dangerDarkFg
+                                : SmartHomeColors.dangerLightFg,
+                          ),
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: Text(
+                              lock.tamperAlert
+                                  ? 'Tamper alert'
+                                  : '${lock.failedAttempts} wrong PIN',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.labelSmall?.copyWith(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: isDark
+                                    ? SmartHomeColors.dangerDarkFg
+                                    : SmartHomeColors.dangerLightFg,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ] else if (lock.hasFirmwareUpdate) ...[
                       const SizedBox(height: 3),
                       Row(
                         children: [

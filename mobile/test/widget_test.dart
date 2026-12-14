@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:smart_lock_mobile/models/alert_model.dart';
 import 'package:smart_lock_mobile/models/lock_model.dart';
 import 'package:smart_lock_mobile/widgets/battery_indicator.dart';
 import 'package:smart_lock_mobile/widgets/state_views.dart';
@@ -106,6 +107,50 @@ void main() {
       expect(describeSignalQuality(-58), 'Good');
       expect(describeSignalQuality(-72), 'Fair');
       expect(describeSignalQuality(-82), 'Weak');
+    });
+
+    test('builds security, offline, battery, and system alerts with preferences',
+        () {
+      const locks = [
+        SmartLock(
+          id: 'a1',
+          name: 'Cargo Container #04',
+          serial: 'LK000208',
+          status: LockStatus.locked,
+          battery: 9,
+          model: LockModelType.cargoScan,
+          firmware: 'v3.6.0',
+          signalStrength: -80,
+          online: false,
+          failedAttempts: 3,
+          tamperAlert: true,
+          tamperReason: 'Shackle shock detected',
+          updatedAt: null,
+        ),
+      ];
+
+      final all = buildPadlockAlerts(locks);
+      expect(all.any((a) => a.id == 'a1:tamper'), isTrue);
+      expect(all.any((a) => a.id == 'a1:failed-code'), isTrue);
+      expect(all.any((a) => a.id == 'a1:offline'), isTrue);
+      expect(all.any((a) => a.id == 'a1:battery'), isTrue);
+      expect(all.any((a) => a.id == 'a1:firmware'), isTrue);
+      expect(all.first.severity, AlertSeverity.critical);
+
+      final securityOnly = buildPadlockAlerts(
+        locks,
+        prefs: const AlertPreferences(
+          security: true,
+          offline: false,
+          battery: false,
+          system: false,
+        ),
+      );
+      expect(securityOnly.length, 2);
+      expect(
+        securityOnly.every((a) => a.category == AlertCategory.security),
+        isTrue,
+      );
     });
   });
 

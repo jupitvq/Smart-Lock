@@ -65,6 +65,9 @@ const SEED_LOCKS = [
     zone: 'Loading Dock',
     firmware: 'v3.6.0',
     signalStrength: -52,
+    online: true,
+    failedAttempts: 3,
+    tamperAlert: false,
     guestPin: '619402',
     features: {
       autoLockEnabled: true,
@@ -89,6 +92,9 @@ const SEED_LOCKS = [
     zone: 'Data Center',
     firmware: 'v3.9.0',
     signalStrength: -45,
+    online: true,
+    failedAttempts: 2,
+    tamperAlert: false,
     features: {
       autoLockEnabled: true,
       autoLockSeconds: 15,
@@ -157,6 +163,9 @@ const SEED_LOCKS = [
     zone: 'Workshop',
     firmware: 'v2.1.4',
     signalStrength: -83,
+    online: false,
+    failedAttempts: 0,
+    tamperAlert: false,
     features: {
       autoLockEnabled: true,
       autoLockSeconds: 30,
@@ -203,6 +212,10 @@ const SEED_LOCKS = [
     zone: 'Rooftop',
     firmware: 'v2.8.0',
     signalStrength: -79,
+    online: true,
+    failedAttempts: 0,
+    tamperAlert: true,
+    tamperReason: 'Shackle vibration detected (3.8G)',
     features: {
       autoLockEnabled: true,
       autoLockSeconds: 60,
@@ -279,9 +292,15 @@ async function seedLocks(uid) {
       zone: lock.zone,
       firmware: lock.firmware,
       signalStrength: lock.signalStrength,
+      online: lock.online ?? true,
+      failedAttempts: lock.failedAttempts ?? 0,
+      tamperAlert: lock.tamperAlert ?? false,
       features: lock.features,
       updatedAt: lock.updatedAt,
     };
+    if (lock.tamperReason) {
+      lockDoc.tamperReason = lock.tamperReason;
+    }
     if (lock.guestPin) {
       lockDoc.guestPin = lock.guestPin;
     }

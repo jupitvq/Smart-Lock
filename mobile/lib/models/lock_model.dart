@@ -386,6 +386,10 @@ class SmartLock {
     this.zone = 'Unassigned',
     this.firmware = 'v2.1.4',
     this.signalStrength = -52,
+    this.online = true,
+    this.failedAttempts = 0,
+    this.tamperAlert = false,
+    this.tamperReason,
     this.guestPin,
     this.features = const LockFeatures(),
   });
@@ -400,11 +404,17 @@ class SmartLock {
   final String zone;
   final String firmware;
   final int signalStrength;
+  final bool online;
+  final int failedAttempts;
+  final bool tamperAlert;
+  final String? tamperReason;
   final String? guestPin;
   final LockFeatures features;
 
   bool get isLocked => status == LockStatus.locked;
   bool get isLowBattery => battery < kLowBatteryThreshold;
+  bool get isOffline => !online;
+  bool get hasSecurityAlert => failedAttempts > 0 || tamperAlert;
   bool get hasFirmwareUpdate =>
       isFirmwareUpdateAvailable(firmware, model.latestFirmware);
   bool supports(LockCapability cap) => model.supports(cap);
@@ -433,6 +443,10 @@ class SmartLock {
           'Unassigned',
       firmware: (data['firmware'] as String?) ?? model.firmware,
       signalStrength: (data['signalStrength'] as num?)?.round() ?? -52,
+      online: (data['online'] as bool?) ?? true,
+      failedAttempts: (data['failedAttempts'] as num?)?.round() ?? 0,
+      tamperAlert: (data['tamperAlert'] as bool?) ?? false,
+      tamperReason: data['tamperReason'] as String?,
       guestPin: data['guestPin'] as String?,
       features: LockFeatures.fromMap(rawFeatures, model.defaultFeatures),
       updatedAt: rawTimestamp is Timestamp ? rawTimestamp.toDate() : null,

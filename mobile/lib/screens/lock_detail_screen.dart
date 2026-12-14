@@ -119,6 +119,10 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
   }) async {
     final user = widget.authService.currentUser;
     if (user == null || _isToggling) return;
+    if (lock.isOffline) {
+      _toast('${lock.name} is offline — reconnect first');
+      return;
+    }
     if (_actuatorCooldownSeconds > 0) {
       _toast('Motor cooling down (${_actuatorCooldownSeconds}s)...');
       return;
@@ -537,6 +541,61 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
             children: [
+              if (lock.isOffline) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? SmartHomeColors.dangerDarkBg
+                        : SmartHomeColors.dangerLightBg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: (isDark
+                              ? SmartHomeColors.dangerDarkFg
+                              : SmartHomeColors.dangerLightFg)
+                          .withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Symbols.wifi_off_rounded,
+                        size: 19,
+                        color: isDark
+                            ? SmartHomeColors.dangerDarkFg
+                            : SmartHomeColors.dangerLightFg,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Padlock is offline. Remote toggling & OTA are paused.',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: isDark
+                                ? SmartHomeColors.dangerDarkFg
+                                : SmartHomeColors.dangerLightFg,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          await widget.lockService.updateLockConfig(
+                            lockId: lock.id,
+                            online: true,
+                          );
+                          _toast('${lock.name} reconnected');
+                        },
+                        child: const Text('Reconnect'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
               // 1. TOP QUICK-MODE CONTROLS
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,

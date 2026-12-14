@@ -12,6 +12,8 @@ import {
   Square,
   Stethoscope,
   Trash2,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import { Portal } from '@ark-ui/react/portal';
 import { Box, Flex, Grid, HStack, Stack } from 'styled-system/jsx';
@@ -196,6 +198,15 @@ export function LockSettingsCard({ lock, onDeleted }: LockSettingsCardProps) {
 
   async function handleInstallFirmware() {
     if (otaRunning || !updateAvailable) return;
+    if (!lock.online) {
+      toaster.create({
+        type: 'warning',
+        title: 'Padlock is offline',
+        description: `Reconnect "${lock.name}" before installing OTA firmware.`,
+        closable: true,
+      });
+      return;
+    }
     if (lowBattery) {
       toaster.create({
         type: 'warning',
@@ -615,7 +626,12 @@ export function LockSettingsCard({ lock, onDeleted }: LockSettingsCardProps) {
                     colorPalette="indigo"
                     loading={otaRunning}
                     loadingText={`Flashing ${otaProgress}%`}
-                    disabled={!updateAvailable || lowBattery || otaRunning}
+                    disabled={
+                      !updateAvailable ||
+                      lowBattery ||
+                      !lock.online ||
+                      otaRunning
+                    }
                     onClick={handleInstallFirmware}
                   >
                     <Icon size="xs">
@@ -675,6 +691,33 @@ export function LockSettingsCard({ lock, onDeleted }: LockSettingsCardProps) {
                     : lock.battery >= 100
                       ? 'Battery Full (100%)'
                       : 'Simulate Charging'}
+                </Button>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  colorPalette={lock.online ? 'amber' : 'indigo'}
+                  disabled={charging || otaRunning}
+                  onClick={async () => {
+                    const nextOnline = !lock.online;
+                    await updateLockConfig(lock.id, { online: nextOnline });
+                    toaster.create({
+                      type: nextOnline ? 'success' : 'warning',
+                      title: nextOnline
+                        ? `${lock.name} back online`
+                        : `${lock.name} set offline`,
+                      description: nextOnline
+                        ? 'Gateway heartbeat restored.'
+                        : 'Simulated radio disconnect — visible in Alerts tab.',
+                      closable: true,
+                    });
+                  }}
+                >
+                  <Icon size="xs">
+                    {lock.online ? <WifiOff /> : <Wifi />}
+                  </Icon>
+                  {lock.online ? 'Simulate Offline' : 'Reconnect Padlock'}
                 </Button>
               </HStack>
 

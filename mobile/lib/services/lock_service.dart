@@ -147,6 +147,9 @@ class LockService {
       'zone': zone.trim().isEmpty ? 'Unassigned' : zone.trim(),
       'firmware': model.firmware,
       'signalStrength': signalStrength ?? generateRandomSignalStrength(),
+      'online': true,
+      'failedAttempts': 0,
+      'tamperAlert': false,
       'features': model.defaultFeatures.toMap(),
       'updatedAt': FieldValue.serverTimestamp(),
     };
@@ -199,6 +202,10 @@ class LockService {
     String? zone,
     String? firmware,
     int? battery,
+    bool? online,
+    int? failedAttempts,
+    bool? tamperAlert,
+    String? tamperReason,
   }) async {
     final payload = <String, dynamic>{
       'updatedAt': FieldValue.serverTimestamp(),
@@ -215,13 +222,25 @@ class LockService {
     }
     if (zone != null) {
       final trimmed = zone.trim();
-      payload['zone'] = trimmed.isEmpty ? 'Warehouse' : trimmed;
+      payload['zone'] = trimmed.isEmpty ? 'Unassigned' : trimmed;
     }
     if (firmware != null) {
       payload['firmware'] = firmware.trim();
     }
     if (battery != null) {
       payload['battery'] = battery.clamp(0, 100);
+    }
+    if (online != null) {
+      payload['online'] = online;
+    }
+    if (failedAttempts != null) {
+      payload['failedAttempts'] = failedAttempts < 0 ? 0 : failedAttempts;
+    }
+    if (tamperAlert != null) {
+      payload['tamperAlert'] = tamperAlert;
+    }
+    if (tamperReason != null) {
+      payload['tamperReason'] = tamperReason;
     }
 
     try {

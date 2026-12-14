@@ -24,6 +24,7 @@ import {
   Timer,
   User,
   Volume2,
+  WifiOff,
 } from 'lucide-react';
 import { Box, Center, Flex, Grid, HStack, Stack } from 'styled-system/jsx';
 import {
@@ -46,6 +47,7 @@ import {
   subscribeToLock,
   subscribeToLockActivities,
   toggleLockStatus,
+  updateLockConfig,
   updateLockFeatures,
 } from '@/services/lockService';
 import {
@@ -126,6 +128,15 @@ export function LockDetailPage() {
 
   const handleToggle = async (sourceLabel?: string) => {
     if (!lock || !user || togglingRef.current) return;
+    if (!lock.online) {
+      toaster.create({
+        type: 'warning',
+        title: `${lock.name} is offline`,
+        description: 'Reconnect this padlock before toggling its shackle.',
+        closable: true,
+      });
+      return;
+    }
     const cd = getRemaining('actuator');
     if (cd > 0) {
       toaster.create({
@@ -300,6 +311,14 @@ export function LockDetailPage() {
                       {lock.name}
                     </Heading>
                     <StatusBadge status={lock.status} size="md" />
+                    {!lock.online && (
+                      <Badge size="md" variant="solid" colorPalette="red">
+                        <Icon size="xs">
+                          <WifiOff />
+                        </Icon>
+                        Offline
+                      </Badge>
+                    )}
                     <Badge
                       size="md"
                       variant="subtle"
@@ -356,6 +375,37 @@ export function LockDetailPage() {
                   />
                 </Box>
               </Flex>
+
+              {!lock.online && (
+                <Alert.Root status="error" variant="surface" alignItems="center">
+                  <Alert.Indicator>
+                    <WifiOff />
+                  </Alert.Indicator>
+                  <Alert.Content>
+                    <Alert.Title>Padlock is offline</Alert.Title>
+                    <Alert.Description>
+                      No radio heartbeat detected. Remote toggling and OTA
+                      updates are paused until reconnected.
+                    </Alert.Description>
+                  </Alert.Content>
+                  <Button
+                    size="xs"
+                    variant="solid"
+                    colorPalette="indigo"
+                    onClick={async () => {
+                      await updateLockConfig(lock.id, { online: true });
+                      toaster.create({
+                        type: 'success',
+                        title: `${lock.name} reconnected`,
+                        description: 'Radio connection restored.',
+                        closable: true,
+                      });
+                    }}
+                  >
+                    Reconnect
+                  </Button>
+                </Alert.Root>
+              )}
 
               {actionError && (
                 <Alert.Root status="error" variant="surface">

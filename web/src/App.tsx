@@ -8,6 +8,8 @@ import { Layout } from '@/components/Layout';
 import { LoginPage } from '@/pages/LoginPage';
 import { LockListPage } from '@/pages/LockListPage';
 import { LockDetailPage } from '@/pages/LockDetailPage';
+import { AlertsPage } from '@/pages/AlertsPage';
+import { AccountSettingsPage } from '@/pages/AccountSettingsPage';
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -47,6 +49,22 @@ export function App() {
               element={
                 <ProtectedRoute>
                   <LockDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/alerts"
+              element={
+                <ProtectedRoute>
+                  <AlertsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/account"
+              element={
+                <ProtectedRoute>
+                  <AccountSettingsPage />
                 </ProtectedRoute>
               }
             />

@@ -33,6 +33,10 @@ export interface SmartLock {
   zone: string;
   firmware: string;
   signalStrength: number;
+  online: boolean;
+  failedAttempts: number;
+  tamperAlert: boolean;
+  tamperReason?: string;
   guestPin?: string;
   features: LockFeatures;
   updatedAt: Date | null;
@@ -55,6 +59,10 @@ export interface LockFirestoreData {
   room?: string;
   firmware?: string;
   signalStrength?: number;
+  online?: boolean;
+  failedAttempts?: number;
+  tamperAlert?: boolean;
+  tamperReason?: string;
   guestPin?: string;
   features?: LockFeatures;
   updatedAt?: Timestamp | null;

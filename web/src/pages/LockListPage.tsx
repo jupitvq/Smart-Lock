@@ -11,7 +11,9 @@ import {
   Plus,
   Radar,
   Search,
+  ShieldAlert,
   Signal,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { Box, Center, Flex, Grid, HStack, Stack } from 'styled-system/jsx';
@@ -129,6 +131,16 @@ export function LockListPage() {
 
   const handleToggleLock = async (lock: SmartLock) => {
     if (!user || togglingRef.current.has(lock.id)) return;
+    if (!lock.online) {
+      toaster.create({
+        type: 'warning',
+        title: `${lock.name} is offline`,
+        description:
+          'Reconnect the padlock in Alerts or Device Settings before toggling.',
+        closable: true,
+      });
+      return;
+    }
     const remaining = getRemaining(lock.id);
     if (remaining > 0) {
       toaster.create({
@@ -542,6 +554,28 @@ export function LockListPage() {
                           </Icon>
                           {spec.name}
                         </Badge>
+                        {!lock.online && (
+                          <Badge size="sm" variant="solid" colorPalette="red">
+                            <Icon size="xs">
+                              <WifiOff />
+                            </Icon>
+                            Offline
+                          </Badge>
+                        )}
+                        {(lock.failedAttempts > 0 || lock.tamperAlert) && (
+                          <Badge
+                            size="sm"
+                            variant="subtle"
+                            colorPalette="red"
+                          >
+                            <Icon size="xs">
+                              <ShieldAlert />
+                            </Icon>
+                            {lock.tamperAlert
+                              ? 'Tamper Alert'
+                              : `${lock.failedAttempts} Wrong PIN`}
+                          </Badge>
+                        )}
                       </HStack>
                     </Stack>
                     <StatusBadge status={lock.status} />
@@ -648,11 +682,16 @@ export function LockListPage() {
                       </Text>
                     </HStack>
                     <HStack gap="1">
-                      <Icon size="xs" color={sig.colorToken}>
-                        <Signal />
+                      <Icon
+                        size="xs"
+                        color={lock.online ? sig.colorToken : 'red.11'}
+                      >
+                        {lock.online ? <Signal /> : <WifiOff />}
                       </Icon>
                       <Text fontSize="xs" color="fg.muted">
-                        {lock.signalStrength} dBm · {sig.label}
+                        {lock.online
+                          ? `${lock.signalStrength} dBm · ${sig.label}`
+                          : 'Offline'}
                       </Text>
                     </HStack>
                   </Flex>

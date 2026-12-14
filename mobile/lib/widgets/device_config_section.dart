@@ -443,7 +443,64 @@ class _DeviceConfigSectionState extends State<DeviceConfigSection> {
                 ),
               Divider(height: 1, indent: 56, endIndent: 16, color: borderColor),
 
-              // 5. Unpair Padlock
+              // 5. Simulate Offline / Reconnect
+              ListTile(
+                onTap: _charging
+                    ? null
+                    : () async {
+                        final nextOnline = !lock.online;
+                        try {
+                          await widget.lockService.updateLockConfig(
+                            lockId: lock.id,
+                            online: nextOnline,
+                          );
+                          _toast(
+                            nextOnline
+                                ? '"${lock.name}" is back online'
+                                : '"${lock.name}" set offline · visible in Alerts',
+                          );
+                        } catch (e) {
+                          _toast(describeFirestoreError(e));
+                        }
+                      },
+                leading: _RowIconBox(
+                  icon: lock.online
+                      ? Symbols.wifi_off_rounded
+                      : Symbols.wifi_rounded,
+                  color: lock.online
+                      ? (isDark
+                          ? SmartHomeColors.unlockedDarkFg
+                          : SmartHomeColors.unlockedLightFg)
+                      : accent,
+                ),
+                title: Text(
+                  lock.online ? 'Simulate offline' : 'Reconnect padlock',
+                  style: textTheme.titleSmall?.copyWith(fontSize: 13.5),
+                ),
+                subtitle: Text(
+                  lock.online
+                      ? 'Test offline padlock alert & remote lock guard'
+                      : 'Currently offline — tap to restore gateway link',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontSize: 11.5,
+                  ),
+                ),
+                trailing: Text(
+                  lock.online ? 'Disconnect' : 'Reconnect',
+                  style: textTheme.labelMedium?.copyWith(
+                    color: lock.online
+                        ? (isDark
+                            ? SmartHomeColors.unlockedDarkFg
+                            : SmartHomeColors.unlockedLightFg)
+                        : accent,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              Divider(height: 1, indent: 56, endIndent: 16, color: borderColor),
+
+              // 6. Unpair Padlock
               ListTile(
                 onTap: _charging ? null : _confirmUnpair,
                 leading: _RowIconBox(
@@ -904,7 +961,7 @@ class _FirmwareOtaSheetState extends State<_FirmwareOtaSheet> {
               ),
             ),
 
-            if (_hasUpdate && lock.isLowBattery && !_flashing) ...[
+            if (_hasUpdate && (lock.isLowBattery || lock.isOffline) && !_flashing) ...[
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(12),
@@ -914,12 +971,19 @@ class _FirmwareOtaSheetState extends State<_FirmwareOtaSheet> {
                 ),
                 child: Row(
                   children: [
-                    Icon(Symbols.battery_alert_rounded,
-                        size: 18, color: dangerFg),
+                    Icon(
+                      lock.isOffline
+                          ? Symbols.wifi_off_rounded
+                          : Symbols.battery_alert_rounded,
+                      size: 18,
+                      color: dangerFg,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Battery must be at least 20% to install OTA updates (currently ${lock.battery}%).',
+                        lock.isOffline
+                            ? 'Padlock is offline. Reconnect before installing OTA updates.'
+                            : 'Battery must be at least 20% to install OTA updates (currently ${lock.battery}%).',
                         style: textTheme.bodySmall?.copyWith(
                           color: dangerFg,
                           fontSize: 11.5,
@@ -1008,7 +1072,10 @@ class _FirmwareOtaSheetState extends State<_FirmwareOtaSheet> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: FilledButton(
-                      onPressed: (!_hasUpdate || lock.isLowBattery || _flashing)
+                      onPressed: (!_hasUpdate ||
+                              lock.isLowBattery ||
+                              lock.isOffline ||
+                              _flashing)
                           ? null
                           : _installUpdate,
                       child: Text(

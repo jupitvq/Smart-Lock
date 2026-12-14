@@ -7,8 +7,55 @@ class AuthService {
 
   final FirebaseAuth _auth;
 
-  Stream<User?> get authStateChanges => _auth.authStateChanges();
+  Stream<User?> get authStateChanges => _auth.userChanges();
   User? get currentUser => _auth.currentUser;
+
+  Future<void> updateDisplayName(String displayName) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const AuthFailure('Not signed in.');
+    }
+    try {
+      await user.updateDisplayName(displayName.trim()).timeout(
+            const Duration(seconds: 15),
+          );
+      await user.reload().timeout(const Duration(seconds: 15));
+    } on TimeoutException {
+      throw const AuthFailure(
+        'Connection timed out while updating profile.',
+      );
+    } on FirebaseAuthException catch (e) {
+      throw AuthFailure(_mapFirebaseAuthError(e));
+    }
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null || user.email == null) {
+      throw const AuthFailure('Not signed in.');
+    }
+    try {
+      final cred = EmailAuthProvider.credential(
+        email: user.email!,
+        password: currentPassword,
+      );
+      await user
+          .reauthenticateWithCredential(cred)
+          .timeout(const Duration(seconds: 15));
+      await user
+          .updatePassword(newPassword)
+          .timeout(const Duration(seconds: 15));
+    } on TimeoutException {
+      throw const AuthFailure(
+        'Connection timed out while updating password.',
+      );
+    } on FirebaseAuthException catch (e) {
+      throw AuthFailure(_mapFirebaseAuthError(e));
+    }
+  }
 
   Future<UserCredential> signIn({
     required String email,
