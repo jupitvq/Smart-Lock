@@ -10,15 +10,19 @@ export type LockCapability =
   | 'nfcTap'
   | 'dualAuth'
   | 'geoTelemetry'
-  | 'faceId'
-  | 'visionCam'
-  | 'intercom'
-  | 'solarCharge';
+  | 'solarCharge'
+  | 'dropSensor';
 
 export interface LockModelSpec {
   id: LockModelId;
   name: string;
-  tier: 'Entry' | 'Pro' | 'Flagship' | 'AI Vision' | 'Outdoor Solar' | 'Industrial';
+  tier:
+    | 'Flagship'
+    | 'Pro'
+    | 'Logistics'
+    | 'Outdoor Solar'
+    | 'Industrial'
+    | 'Entry';
   protocol: string;
   firmware: string;
   tagline: string;
@@ -29,14 +33,14 @@ export interface LockModelSpec {
 }
 
 export const LOCK_MODELS: Record<LockModelId, LockModelSpec> = {
-  'aegis-uwb': {
-    id: 'aegis-uwb',
-    name: 'Aegis Ultra UWB',
+  'uwb-shackle': {
+    id: 'uwb-shackle',
+    name: 'AirShackle UWB Pro',
     tier: 'Flagship',
     protocol: 'Matter + Thread + UWB',
     firmware: 'v4.2.1',
     tagline:
-      'Hands-free UWB proximity unlock, NFC tap, Touch ID & Guest OTP.',
+      'Hands-free UWB shackle release, NFC tap, 3D fingerprint & Guest OTP.',
     badgeColor: 'indigo',
     capabilities: [
       'autoLock',
@@ -50,9 +54,9 @@ export const LOCK_MODELS: Record<LockModelId, LockModelSpec> = {
       'Battery Monitor',
       'UWB Hands-Free',
       'NFC Tap',
-      'Biometric ID',
-      'Guest OTP',
-      'Auto-Lock',
+      'Touch ID',
+      'One-Time PIN',
+      'Auto-Relock',
     ],
     defaultFeatures: {
       autoLockEnabled: true,
@@ -64,53 +68,21 @@ export const LOCK_MODELS: Record<LockModelId, LockModelSpec> = {
       tamperAlarmEnabled: true,
     },
   },
-  'vision-cam': {
-    id: 'vision-cam',
-    name: 'Halo Vision AI',
-    tier: 'AI Vision',
-    protocol: 'Wi-Fi 6 + Matter',
-    firmware: 'v5.0.3',
-    tagline:
-      '3D Radar Face ID, 2K HDR doorbell cam, two-way intercom & Guest OTP.',
-    badgeColor: 'blue',
-    capabilities: [
-      'autoLock',
-      'faceId',
-      'visionCam',
-      'intercom',
-      'guestPin',
-      'tamperAlarm',
-    ],
-    featureLabels: [
-      'Battery Monitor',
-      '3D Face ID',
-      '2K Live Cam',
-      '2-Way Intercom',
-      'Guest OTP',
-    ],
-    defaultFeatures: {
-      autoLockEnabled: true,
-      autoLockSeconds: 20,
-      faceIdEnabled: true,
-      cameraMotionEnabled: true,
-      intercomEnabled: true,
-      tamperAlarmEnabled: true,
-    },
-  },
-  'sentinel-bio': {
-    id: 'sentinel-bio',
-    name: 'Sentinel Pro Bio',
+  'bio-padlock': {
+    id: 'bio-padlock',
+    name: 'TapLock Bio Pro',
     tier: 'Pro',
-    protocol: 'BLE 5.3 + Wi-Fi 6',
+    protocol: 'BLE 5.3 + Wi-Fi Bridge',
     firmware: 'v3.4.2',
-    tagline: '3D fingerprint sensor, temporary guest PINs & tamper siren.',
-    badgeColor: 'indigo',
+    tagline:
+      'Capacitive fingerprint padlock with temporary access PINs & cut alarm.',
+    badgeColor: 'blue',
     capabilities: ['autoLock', 'biometric', 'guestPin', 'tamperAlarm'],
     featureLabels: [
       'Battery Monitor',
-      'Auto-Lock',
-      'Biometric Touch ID',
-      'Guest OTP PIN',
+      'Auto-Relock',
+      'Touch ID',
+      'One-Time PIN',
       'Tamper Alarm',
     ],
     defaultFeatures: {
@@ -120,20 +92,52 @@ export const LOCK_MODELS: Record<LockModelId, LockModelSpec> = {
       tamperAlarmEnabled: true,
     },
   },
-  'solar-gate': {
-    id: 'solar-gate',
-    name: 'Helios Solar Gate',
+  'cargo-scan': {
+    id: 'cargo-scan',
+    name: 'CargoLock Fleet Pro',
+    tier: 'Logistics',
+    protocol: 'LTE-M + BLE 5.3',
+    firmware: 'v3.6.0',
+    tagline:
+      'Logistics container padlock with courier OTP PIN, NFC badge, shock sensor & GPS.',
+    badgeColor: 'orange',
+    capabilities: [
+      'autoLock',
+      'guestPin',
+      'nfcTap',
+      'dropSensor',
+      'tamperAlarm',
+      'geoTelemetry',
+    ],
+    featureLabels: [
+      'Battery Monitor',
+      'Courier OTP PIN',
+      'NFC Badge',
+      'Shock Sensor',
+      'GPS Asset Tag',
+    ],
+    defaultFeatures: {
+      autoLockEnabled: true,
+      autoLockSeconds: 30,
+      nfcEnabled: true,
+      tamperAlarmEnabled: true,
+      dropSensorEnabled: true,
+    },
+  },
+  'solar-padlock': {
+    id: 'solar-padlock',
+    name: 'Helios Solar Padlock',
     tier: 'Outdoor Solar',
     protocol: 'Zigbee 3.0 + BLE 5.3',
     firmware: 'v2.8.0',
     tagline:
-      'IP68 outdoor gate lock with integrated solar trickle charging & finder.',
+      'IP68 weatherproof gate padlock with solar trickle strip & acoustic finder.',
     badgeColor: 'green',
     capabilities: ['autoLock', 'solarCharge', 'findBeep', 'tamperAlarm'],
     featureLabels: [
       'Battery + Solar',
-      'IP68 Sealed',
-      'Auto-Lock',
+      'IP68 Seal',
+      'Auto-Relock',
       'Acoustic Finder',
       'Tamper Siren',
     ],
@@ -146,12 +150,12 @@ export const LOCK_MODELS: Record<LockModelId, LockModelSpec> = {
   },
   'titan-vault': {
     id: 'titan-vault',
-    name: 'Titan Vault Industrial',
+    name: 'Titan Boron Vault',
     tier: 'Industrial',
     protocol: 'LoRaWAN + BLE 5.3',
     firmware: 'v3.9.0',
     tagline:
-      'Dual-Auth safety shield, NFC keycard, 110dB seismic siren & GPS tag.',
+      'Boron-steel shackle padlock with Dual-Auth shield, NFC keycard & 110dB siren.',
     badgeColor: 'amber',
     capabilities: [
       'autoLock',
@@ -164,7 +168,7 @@ export const LOCK_MODELS: Record<LockModelId, LockModelSpec> = {
       'Battery Monitor',
       'Dual-Auth Shield',
       'NFC Keycard',
-      'Seismic Siren',
+      '110dB Anti-Cut',
       'GPS Geo-Tag',
     ],
     defaultFeatures: {
@@ -181,10 +185,11 @@ export const LOCK_MODELS: Record<LockModelId, LockModelSpec> = {
     tier: 'Entry',
     protocol: 'BLE 5.3',
     firmware: 'v2.1.4',
-    tagline: 'Compact everyday padlock with Auto-Lock & acoustic 85 dB finder.',
+    tagline:
+      'Compact steel-shackle padlock with Auto-Relock & 85 dB acoustic finder.',
     badgeColor: 'gray',
     capabilities: ['autoLock', 'findBeep'],
-    featureLabels: ['Battery Monitor', 'Auto-Lock Timer', 'Acoustic Finder'],
+    featureLabels: ['Battery Monitor', 'Auto-Relock', 'Acoustic Finder'],
     defaultFeatures: {
       autoLockEnabled: true,
       autoLockSeconds: 30,
@@ -211,7 +216,7 @@ export function hasCapability(
 export interface DiscoveredBleDevice {
   id: string;
   suggestedName: string;
-  room: string;
+  zone: string;
   serial: string;
   model: LockModelId;
   battery: number;
@@ -231,51 +236,51 @@ export function generateGuestPin(): string {
 export function discoverNearbyMockDevices(): DiscoveredBleDevice[] {
   const presets: Array<{
     suggestedName: string;
-    room: string;
+    zone: string;
     model: LockModelId;
     battery: number;
     rssi: number;
     distanceLabel: string;
   }> = [
     {
-      suggestedName: 'Master Balcony Door',
-      room: 'Bedroom',
-      model: 'vision-cam',
-      battery: 96,
-      rssi: -39,
-      distanceLabel: '0.6m away',
+      suggestedName: 'East Warehouse Gate',
+      zone: 'Warehouse',
+      model: 'uwb-shackle',
+      battery: 95,
+      rssi: -40,
+      distanceLabel: '0.7m away',
     },
     {
-      suggestedName: 'Backyard Pool Gate',
-      room: 'Garden',
-      model: 'solar-gate',
+      suggestedName: 'Freight Trailer #12',
+      zone: 'Loading Dock',
+      model: 'cargo-scan',
+      battery: 88,
+      rssi: -46,
+      distanceLabel: '1.4m away',
+    },
+    {
+      suggestedName: 'South Perimeter Fence',
+      zone: 'Perimeter',
+      model: 'solar-padlock',
       battery: 100,
-      rssi: -47,
-      distanceLabel: '1.8m away',
+      rssi: -49,
+      distanceLabel: '2.0m away',
     },
     {
-      suggestedName: 'Office Smart Entry',
-      room: 'Studio',
-      model: 'aegis-uwb',
-      battery: 89,
-      rssi: -44,
-      distanceLabel: '1.2m away',
-    },
-    {
-      suggestedName: 'Battery Vault Locker',
-      room: 'Garage',
+      suggestedName: 'Fuel Tank Enclosure',
+      zone: 'Utility',
       model: 'titan-vault',
       battery: 91,
-      rssi: -58,
-      distanceLabel: '3.2m away',
+      rssi: -57,
+      distanceLabel: '3.1m away',
     },
     {
-      suggestedName: 'Gym Equipment Locker',
-      room: 'Storage',
+      suggestedName: 'Parts Cabinet Locker',
+      zone: 'Workshop',
       model: 'core-mini',
       battery: 74,
       rssi: -64,
-      distanceLabel: '4.1m away',
+      distanceLabel: '4.2m away',
     },
   ];
 

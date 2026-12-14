@@ -113,7 +113,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           borderRadius: BorderRadius.circular(26),
                         ),
                         child: Icon(
-                          Symbols.home_iot_device_rounded,
+                          Symbols.shield_lock_rounded,
                           color: colorScheme.onPrimaryContainer,
                           size: 38,
                           fill: 1,
@@ -122,7 +122,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      'Smart Lock Home',
+                      'Smart Padlock Manager',
                       textAlign: TextAlign.center,
                       style: textTheme.headlineMedium,
                     ),

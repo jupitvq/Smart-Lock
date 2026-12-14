@@ -29,12 +29,12 @@ const minutesAgo = (mins) => Timestamp.fromMillis(now - mins * 60 * 1000);
 const SEED_LOCKS = [
   {
     id: 'lock-001',
-    name: 'Front Smart Door',
+    name: 'Warehouse Main Gate',
     serial: 'LK000101',
     status: 'locked',
     battery: 92,
-    model: 'aegis-uwb',
-    room: 'Entrance',
+    model: 'uwb-shackle',
+    zone: 'Warehouse',
     firmware: 'v4.2.1',
     signalStrength: -42,
     guestPin: '482910',
@@ -57,22 +57,21 @@ const SEED_LOCKS = [
   },
   {
     id: 'lock-002',
-    name: 'Studio Vision Door',
+    name: 'Cargo Container #04',
     serial: 'LK000208',
     status: 'locked',
     battery: 78,
-    model: 'vision-cam',
-    room: 'Studio',
-    firmware: 'v5.0.3',
-    signalStrength: -45,
+    model: 'cargo-scan',
+    zone: 'Loading Dock',
+    firmware: 'v3.6.0',
+    signalStrength: -49,
     guestPin: '619402',
     features: {
       autoLockEnabled: true,
-      autoLockSeconds: 20,
-      faceIdEnabled: true,
-      cameraMotionEnabled: true,
-      intercomEnabled: true,
+      autoLockSeconds: 30,
+      nfcEnabled: true,
       tamperAlarmEnabled: true,
+      dropSensorEnabled: true,
     },
     updatedAt: minutesAgo(18),
     activities: [
@@ -82,12 +81,12 @@ const SEED_LOCKS = [
   },
   {
     id: 'lock-003',
-    name: 'Server Vault Rack',
+    name: 'Server Cage Rack B',
     serial: 'LK000314',
     status: 'locked',
     battery: 14,
     model: 'titan-vault',
-    room: 'Server Room',
+    zone: 'Data Center',
     firmware: 'v3.9.0',
     signalStrength: -54,
     features: {
@@ -105,12 +104,12 @@ const SEED_LOCKS = [
   },
   {
     id: 'lock-004',
-    name: 'Garage Side Entry',
+    name: 'Loading Bay Shutter',
     serial: 'LK000422',
     status: 'unlocked',
     battery: 64,
-    model: 'sentinel-bio',
-    room: 'Garage',
+    model: 'bio-padlock',
+    zone: 'Logistics',
     firmware: 'v3.4.2',
     signalStrength: -58,
     guestPin: '739204',
@@ -128,12 +127,12 @@ const SEED_LOCKS = [
   },
   {
     id: 'lock-005',
-    name: 'Garden Solar Gate',
+    name: 'West Perimeter Gate',
     serial: 'LK000535',
     status: 'locked',
     battery: 99,
-    model: 'solar-gate',
-    room: 'Garden',
+    model: 'solar-padlock',
+    zone: 'Perimeter',
     firmware: 'v2.8.0',
     signalStrength: -61,
     features: {
@@ -150,12 +149,12 @@ const SEED_LOCKS = [
   },
   {
     id: 'lock-006',
-    name: 'Storage Cage North',
+    name: 'Tool Storage Cage',
     serial: 'LK000649',
     status: 'locked',
     battery: 8,
     model: 'core-mini',
-    room: 'Storage',
+    zone: 'Workshop',
     firmware: 'v2.1.4',
     signalStrength: -73,
     features: {
@@ -170,12 +169,12 @@ const SEED_LOCKS = [
   },
   {
     id: 'lock-007',
-    name: 'Living Patio Glass',
+    name: 'Equipment Yard Fence',
     serial: 'LK000756',
     status: 'unlocked',
     battery: 83,
-    model: 'aegis-uwb',
-    room: 'Living Room',
+    model: 'uwb-shackle',
+    zone: 'Yard',
     firmware: 'v4.2.1',
     signalStrength: -48,
     guestPin: '305821',
@@ -196,12 +195,12 @@ const SEED_LOCKS = [
   },
   {
     id: 'lock-008',
-    name: 'Rooftop Solar Hatch',
+    name: 'Roof Generator Hatch',
     serial: 'LK000864',
     status: 'locked',
     battery: 17,
-    model: 'solar-gate',
-    room: 'Rooftop',
+    model: 'solar-padlock',
+    zone: 'Rooftop',
     firmware: 'v2.8.0',
     signalStrength: -67,
     features: {
@@ -241,7 +240,7 @@ async function clearAllLocks() {
   }
 
   console.log(
-    `Reset Firestore: deleted ${deletedLocks} locks and ${deletedActivities} activities.`,
+    `Reset Firestore: deleted ${deletedLocks} padlocks and ${deletedActivities} activities.`,
   );
 }
 
@@ -277,7 +276,7 @@ async function seedLocks(uid) {
       status: lock.status,
       battery: lock.battery,
       model: lock.model,
-      room: lock.room,
+      zone: lock.zone,
       firmware: lock.firmware,
       signalStrength: lock.signalStrength,
       features: lock.features,
@@ -300,12 +299,14 @@ async function seedLocks(uid) {
 
   await batch.commit();
   console.log(
-    `Seeded ${SEED_LOCKS.length} varied smart locks across 6 hardware models (3 under 20% battery).`,
+    `Seeded ${SEED_LOCKS.length} smart padlocks across 6 padlock models (3 under 20% battery).`,
   );
 }
 
 async function main() {
-  console.log(`Seeding project "${PROJECT_ID}"${SHOULD_RESET ? ' (RESET MODE)' : ''}...`);
+  console.log(
+    `Seeding project "${PROJECT_ID}"${SHOULD_RESET ? ' (RESET MODE)' : ''}...`,
+  );
   if (USE_EMULATOR) {
     console.log(
       `Using emulators -> Auth: ${process.env.FIREBASE_AUTH_EMULATOR_HOST}, Firestore: ${process.env.FIRESTORE_EMULATOR_HOST}`,

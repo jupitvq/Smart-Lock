@@ -12,10 +12,14 @@ class SmartScenesScreen extends StatefulWidget {
     super.key,
     required this.authService,
     required this.lockService,
+    required this.snapshot,
+    required this.onRetry,
   });
 
   final AuthService authService;
   final LockService lockService;
+  final AsyncSnapshot<LockSnapshotData> snapshot;
+  final VoidCallback onRetry;
 
   @override
   State<SmartScenesScreen> createState() => _SmartScenesScreenState();
@@ -38,8 +42,8 @@ class _SmartScenesScreenState extends State<SmartScenesScreen> {
           SnackBar(
             content: Text(
               count == 0
-                  ? 'Away Mode active — all padlocks were already locked.'
-                  : 'Away Mode activated — locked $count unlocked ${count == 1 ? 'padlock' : 'padlocks'}!',
+                  ? 'Site Lockdown active — all padlocks were already locked.'
+                  : 'Site Lockdown complete — locked $count open ${count == 1 ? 'padlock' : 'padlocks'}!',
             ),
           ),
         );
@@ -75,7 +79,7 @@ class _SmartScenesScreenState extends State<SmartScenesScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Night Guard armed across ${locks.length} padlocks (15s Auto-Lock + Tamper Sirens ON).',
+              'After-Hours Guard armed across ${locks.length} padlocks (15s Auto-Relock + Tamper Sirens ON).',
             ),
           ),
         );
@@ -98,7 +102,7 @@ class _SmartScenesScreenState extends State<SmartScenesScreen> {
     if (pinLocks.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('No Guest-PIN capable locks paired yet.'),
+          content: Text('No PIN-capable padlocks paired yet.'),
         ),
       );
       return;
@@ -117,7 +121,7 @@ class _SmartScenesScreenState extends State<SmartScenesScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Rotated temporary Guest OTP PINs on ${pinLocks.length} ${pinLocks.length == 1 ? 'lock' : 'locks'}.',
+              'Rotated temporary courier/access PINs on ${pinLocks.length} ${pinLocks.length == 1 ? 'padlock' : 'padlocks'}.',
             ),
           ),
         );
@@ -138,177 +142,165 @@ class _SmartScenesScreenState extends State<SmartScenesScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final snapshot = widget.snapshot;
 
-    return StreamBuilder<LockSnapshotData>(
-      stream: widget.lockService.watchLocks(),
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return ErrorStateView(
-            title: 'Scenes unavailable',
-            message: describeFirestoreError(snapshot.error!),
-            isNetworkError: isLikelyNetworkError(snapshot.error!),
-          );
-        }
-        if (!snapshot.hasData) {
-          return const LoadingStateView(message: 'Loading smart home hub...');
-        }
+    if (snapshot.hasError) {
+      return ErrorStateView(
+        title: 'Scenes unavailable',
+        message: describeFirestoreError(snapshot.error!),
+        isNetworkError: isLikelyNetworkError(snapshot.error!),
+        onRetry: widget.onRetry,
+      );
+    }
+    if (!snapshot.hasData) {
+      return const LoadingStateView(message: 'Loading padlock security hub...');
+    }
 
-        final locks = snapshot.data!.locks;
-        final avgBattery = locks.isEmpty
-            ? 0
-            : (locks.map((l) => l.battery).reduce((a, b) => a + b) /
-                    locks.length)
-                .round();
-        final unlockedCount = locks.where((l) => !l.isLocked).length;
-        final pinCapableCount =
-            locks.where((l) => l.supports(LockCapability.guestPin)).length;
+    final locks = snapshot.data!.locks;
+    final avgBattery = locks.isEmpty
+        ? 0
+        : (locks.map((l) => l.battery).reduce((a, b) => a + b) / locks.length)
+            .round();
+    final unlockedCount = locks.where((l) => !l.isLocked).length;
+    final pinCapableCount =
+        locks.where((l) => l.supports(LockCapability.guestPin)).length;
 
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 10),
-              child: Text(
-                'One-Tap Security Automations',
-                style: textTheme.titleSmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 108),
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 10),
+          child: Text(
+            'One-Tap Fleet Automations',
+            style: textTheme.titleSmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
             ),
-
-            _SceneCard(
-              icon: Symbols.shield_lock_rounded,
-              title: 'Away Mode · Lock Everything',
-              subtitle: unlockedCount == 0
-                  ? 'All ${locks.length} padlocks are currently locked'
-                  : 'Lock $unlockedCount open ${unlockedCount == 1 ? 'padlock' : 'padlocks'} in one atomic command',
-              tintBg: isDark
-                  ? SmartHomeColors.lockedDarkBg
-                  : SmartHomeColors.lockedLightBg,
-              tintFg: isDark
-                  ? SmartHomeColors.lockedDarkFg
-                  : SmartHomeColors.lockedLightFg,
-              running: _runningScene == 'away',
-              actionLabel: 'Activate',
-              onTap: locks.isEmpty ? null : () => _runAwayMode(locks),
+          ),
+        ),
+        _SceneCard(
+          icon: Symbols.shield_lock_rounded,
+          title: 'Site Lockdown · Lock All',
+          subtitle: unlockedCount == 0
+              ? 'All ${locks.length} padlocks are already locked'
+              : 'Lock $unlockedCount open ${unlockedCount == 1 ? 'padlock' : 'padlocks'} in one batched write',
+          tintBg: isDark
+              ? SmartHomeColors.lockedDarkBg
+              : SmartHomeColors.lockedLightBg,
+          tintFg: isDark
+              ? SmartHomeColors.lockedDarkFg
+              : SmartHomeColors.lockedLightFg,
+          running: _runningScene == 'away',
+          actionLabel: 'Lock All',
+          onTap: locks.isEmpty ? null : () => _runAwayMode(locks),
+        ),
+        const SizedBox(height: 12),
+        _SceneCard(
+          icon: Symbols.bedtime_rounded,
+          title: 'After-Hours Guard',
+          subtitle:
+              'Set 15s Auto-Relock and arm shackle tamper sirens across compatible padlocks',
+          tintBg: colorScheme.primaryContainer.withValues(alpha: 0.7),
+          tintFg: colorScheme.onPrimaryContainer,
+          running: _runningScene == 'night',
+          actionLabel: 'Arm',
+          onTap: locks.isEmpty ? null : () => _runNightGuard(locks),
+        ),
+        const SizedBox(height: 12),
+        _SceneCard(
+          icon: Symbols.pin_rounded,
+          title: 'Rotate Courier Access PINs',
+          subtitle:
+              'Refresh 6-digit temporary OTP codes on $pinCapableCount keypad-enabled ${pinCapableCount == 1 ? 'padlock' : 'padlocks'}',
+          tintBg: isDark
+              ? SmartHomeColors.unlockedDarkBg
+              : SmartHomeColors.unlockedLightBg,
+          tintFg: isDark
+              ? SmartHomeColors.unlockedDarkFg
+              : SmartHomeColors.unlockedLightFg,
+          running: _runningScene == 'pins',
+          actionLabel: 'Rotate',
+          onTap: pinCapableCount == 0 ? null : () => _runRotateGuestPins(locks),
+        ),
+        const SizedBox(height: 22),
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 10),
+          child: Text(
+            'Padlock Fleet Telemetry',
+            style: textTheme.titleSmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
             ),
-            const SizedBox(height: 12),
-
-            _SceneCard(
-              icon: Symbols.bedtime_rounded,
-              title: 'Night Guard Protocol',
-              subtitle:
-                  'Set 15s Auto-Lock and arm Tamper / Seismic sirens on all compatible locks',
-              tintBg: colorScheme.primaryContainer.withValues(alpha: 0.7),
-              tintFg: colorScheme.onPrimaryContainer,
-              running: _runningScene == 'night',
-              actionLabel: 'Arm Night',
-              onTap: locks.isEmpty ? null : () => _runNightGuard(locks),
-            ),
-            const SizedBox(height: 12),
-
-            _SceneCard(
-              icon: Symbols.pin_rounded,
-              title: 'Rotate Guest Delivery PINs',
-              subtitle:
-                  'Refresh 6-digit temporary OTP codes on $pinCapableCount keypad-enabled ${pinCapableCount == 1 ? 'lock' : 'locks'}',
-              tintBg: isDark
-                  ? SmartHomeColors.unlockedDarkBg
-                  : SmartHomeColors.unlockedLightBg,
-              tintFg: isDark
-                  ? SmartHomeColors.unlockedDarkFg
-                  : SmartHomeColors.unlockedLightFg,
-              running: _runningScene == 'pins',
-              actionLabel: 'Rotate',
-              onTap: pinCapableCount == 0
-                  ? null
-                  : () => _runRotateGuestPins(locks),
-            ),
-            const SizedBox(height: 22),
-
-            Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 10),
-              child: Text(
-                'Smart Home Telemetry',
-                style: textTheme.titleSmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+        ),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Symbols.hub_rounded,
-                          color: colorScheme.primary,
-                          fill: 1,
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'Connected Mesh Overview',
-                          style: textTheme.titleMedium,
-                        ),
-                      ],
+                    Icon(
+                      Symbols.hub_rounded,
+                      color: colorScheme.primary,
+                      fill: 1,
                     ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _TelemetryMetric(
-                            label: 'Avg Battery',
-                            value: '$avgBattery%',
-                            icon: Symbols.battery_charging_full_rounded,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _TelemetryMetric(
-                            label: 'Encryption',
-                            value: 'AES-256',
-                            icon: Symbols.verified_user_rounded,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: LockModelType.values.map((model) {
-                        final count =
-                            locks.where((l) => l.model == model).length;
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerHighest
-                                .withValues(alpha: 0.55),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            '${model.displayName}: $count',
-                            style: textTheme.labelSmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        );
-                      }).toList(),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Hardware Fleet Breakdown',
+                      style: textTheme.titleMedium,
                     ),
                   ],
                 ),
-              ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _TelemetryMetric(
+                        label: 'Avg Battery',
+                        value: '$avgBattery%',
+                        icon: Symbols.battery_charging_full_rounded,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _TelemetryMetric(
+                        label: 'Encryption',
+                        value: 'AES-256',
+                        icon: Symbols.verified_user_rounded,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: LockModelType.values.map((model) {
+                    final count = locks.where((l) => l.model == model).length;
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHighest
+                            .withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '${model.displayName}: $count',
+                        style: textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
             ),
-          ],
-        );
-      },
+          ),
+        ),
+      ],
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,8 +31,41 @@ class HomeShellScreen extends StatefulWidget {
 class _HomeShellScreenState extends State<HomeShellScreen> {
   int _selectedIndex = 0;
 
+  // Single shared Firestore subscription for the entire shell so we never
+  // open duplicate HTTP/1.1 streams against the local Firestore Emulator.
+  late Stream<LockSnapshotData> _sharedLocksStream;
+  Timer? _initialOfflineTimer;
+  bool _initialTimedOut = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initLocksStream();
+  }
+
+  void _initLocksStream() {
+    _initialOfflineTimer?.cancel();
+    _initialTimedOut = false;
+    _sharedLocksStream = widget.lockService.watchLocks();
+    _initialOfflineTimer = Timer(const Duration(seconds: 12), () {
+      if (mounted) {
+        setState(() => _initialTimedOut = true);
+      }
+    });
+  }
+
+  void _retryStream() {
+    setState(_initLocksStream);
+  }
+
   void _goToTab(int index) {
     setState(() => _selectedIndex = index);
+  }
+
+  @override
+  void dispose() {
+    _initialOfflineTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -59,7 +94,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
-                Symbols.home_rounded,
+                Symbols.shield_lock_rounded,
                 size: 20,
                 fill: 1,
                 color: isDark
@@ -74,15 +109,15 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 children: [
                   Text(
                     _selectedIndex == 0
-                        ? 'My Home'
+                        ? 'Padlock Fleet'
                         : _selectedIndex == 1
                             ? 'Auto-Pair Radar'
-                            : 'Smart Scenes',
+                            : 'Security Scenes',
                     style: textTheme.titleMedium?.copyWith(fontSize: 15.5),
                   ),
                   Text(
                     widget.useEmulator
-                        ? '$userEmail · Local'
+                        ? '$userEmail · Emulator'
                         : userEmail,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -115,25 +150,34 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           ),
         ],
       ),
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: [
-          LockListScreen(
-            authService: widget.authService,
-            lockService: widget.lockService,
-            onOpenAutoPair: () => _goToTab(1),
-          ),
-          AutoPairScreen(
-            lockService: widget.lockService,
-            onPairedSuccess: () => _goToTab(0),
-          ),
-          SmartScenesScreen(
-            authService: widget.authService,
-            lockService: widget.lockService,
-          ),
-        ],
+      body: StreamBuilder<LockSnapshotData>(
+        stream: _sharedLocksStream,
+        builder: (context, snapshot) {
+          return IndexedStack(
+            index: _selectedIndex,
+            children: [
+              LockListScreen(
+                authService: widget.authService,
+                lockService: widget.lockService,
+                snapshot: snapshot,
+                initialTimedOut: _initialTimedOut,
+                onRetry: _retryStream,
+                onOpenAutoPair: () => _goToTab(1),
+              ),
+              AutoPairScreen(
+                lockService: widget.lockService,
+                onPairedSuccess: () => _goToTab(0),
+              ),
+              SmartScenesScreen(
+                authService: widget.authService,
+                lockService: widget.lockService,
+                snapshot: snapshot,
+                onRetry: _retryStream,
+              ),
+            ],
+          );
+        },
       ),
-      // Floating Pill Bottom Navigation (Ref #1 + #4)
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
@@ -157,12 +201,11 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _FloatingNavItem(
-                  icon: Symbols.home_rounded,
-                  label: 'Home',
+                  icon: Symbols.lock_rounded,
+                  label: 'Padlocks',
                   selected: _selectedIndex == 0,
                   onTap: () => _goToTab(0),
                 ),
-                // Elevated Center Radar Pair Orb (Ref #1 center orb!)
                 GestureDetector(
                   onTap: () => _goToTab(1),
                   child: AnimatedContainer(

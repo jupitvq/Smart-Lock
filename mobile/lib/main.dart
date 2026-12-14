@@ -33,7 +33,16 @@ String resolveEmulatorHost() {
   if (kEmulatorHostOverride.isNotEmpty) {
     return kEmulatorHostOverride;
   }
-  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+  if (kIsWeb) {
+    // Match the browser's loopback hostname (localhost vs 127.0.0.1)
+    // to prevent Chrome cross-origin / socket pooling stalls.
+    final host = Uri.base.host;
+    if (host == 'localhost' || host == '127.0.0.1') {
+      return host;
+    }
+    return '127.0.0.1';
+  }
+  if (defaultTargetPlatform == TargetPlatform.android) {
     return '10.0.2.2';
   }
   return '127.0.0.1';
@@ -51,6 +60,17 @@ Future<void> main() async {
     if (kUseEmulator) {
       final host = resolveEmulatorHost();
       await FirebaseAuth.instance.useAuthEmulator(host, kAuthEmulatorPort);
+
+      // On Flutter Web against local HTTP/1.1 Firestore Emulator, force
+      // long-polling + memory cache BEFORE calling useFirestoreEmulator so
+      // concurrent Web + Mobile tabs never hang Chrome's WebChannel sockets.
+      if (kIsWeb) {
+        FirebaseFirestore.instance.settings = const Settings(
+          persistenceEnabled: false,
+          webExperimentalForceLongPolling: true,
+        );
+      }
+
       FirebaseFirestore.instance.useFirestoreEmulator(
         host,
         kFirestoreEmulatorPort,
@@ -108,7 +128,7 @@ class _SmartLockAppState extends State<SmartLockApp> {
       valueListenable: _themeController,
       builder: (context, themeMode, _) {
         return MaterialApp(
-          title: 'Lock Manager',
+          title: 'Smart Padlock Manager',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,

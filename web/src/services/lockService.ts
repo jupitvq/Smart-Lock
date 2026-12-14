@@ -39,7 +39,7 @@ function mapLock(id: string, data: LockFirestoreData): SmartLock {
     status: data.status,
     battery: data.battery,
     model: spec.id,
-    room: data.room || 'General',
+    zone: data.zone || data.room || 'Warehouse',
     firmware: data.firmware || spec.firmware,
     signalStrength:
       typeof data.signalStrength === 'number' ? data.signalStrength : -52,
@@ -128,7 +128,7 @@ export function subscribeToLockActivities(
 }
 
 /**
- * Atomically updates a lock's status and records an audit activity entry
+ * Atomically updates a padlock's status and records an audit activity entry
  * using a single Firestore batched write.
  */
 export async function toggleLockStatus(
@@ -167,7 +167,7 @@ export async function createLock(input: NewLockInput): Promise<string> {
     status: input.status,
     battery: input.battery,
     model: spec.id,
-    room: input.room?.trim() || 'Main Area',
+    zone: input.zone?.trim() || 'Warehouse',
     firmware: spec.firmware,
     signalStrength: -48,
     features: {

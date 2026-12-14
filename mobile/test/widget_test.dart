@@ -12,11 +12,11 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
-  group('SmartLock model & hardware capabilities', () {
+  group('SmartPadlock model & hardware capabilities', () {
     test('identifies low battery strictly below 20%', () {
       const low = SmartLock(
         id: '1',
-        name: 'Server Room',
+        name: 'Server Cage Rack B',
         serial: 'LK000123',
         status: LockStatus.locked,
         battery: 19,
@@ -24,7 +24,7 @@ void main() {
       );
       const ok = SmartLock(
         id: '2',
-        name: 'Warehouse',
+        name: 'Warehouse Main Gate',
         serial: 'LK000124',
         status: LockStatus.unlocked,
         battery: 20,
@@ -37,7 +37,7 @@ void main() {
       expect(ok.status.toggled, LockStatus.locked);
     });
 
-    test('each lock model exposes distinct capabilities and valid auto-pair serials',
+    test('each padlock model exposes distinct capabilities and valid serials',
         () {
       expect(LockModelType.coreMini.supports(LockCapability.findBeep), isTrue);
       expect(
@@ -45,7 +45,7 @@ void main() {
         isFalse,
       );
       expect(
-        LockModelType.aegisUwb.supports(LockCapability.uwbProximity),
+        LockModelType.uwbShackle.supports(LockCapability.uwbProximity),
         isTrue,
       );
       expect(
@@ -53,16 +53,15 @@ void main() {
         isTrue,
       );
       expect(
-        LockModelType.sentinelBio.supports(LockCapability.guestPin),
-        isTrue,
-      );
-
-      expect(
-        LockModelType.visionCam.supports(LockCapability.faceId),
+        LockModelType.bioPadlock.supports(LockCapability.guestPin),
         isTrue,
       );
       expect(
-        LockModelType.solarGate.supports(LockCapability.solarCharge),
+        LockModelType.cargoScan.supports(LockCapability.dropSensor),
+        isTrue,
+      );
+      expect(
+        LockModelType.solarPadlock.supports(LockCapability.solarCharge),
         isTrue,
       );
 

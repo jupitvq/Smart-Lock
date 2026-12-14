@@ -30,21 +30,20 @@ enum LockCapability {
   nfcTap,
   dualAuth,
   geoTelemetry,
-  faceId,
-  visionCam,
-  intercom,
   solarCharge,
+  dropSensor,
 }
 
 enum LockModelType {
-  aegisUwb(
-    id: 'aegis-uwb',
-    displayName: 'Aegis Ultra UWB',
-    shortName: 'Aegis UWB',
+  uwbShackle(
+    id: 'uwb-shackle',
+    displayName: 'AirShackle UWB Pro',
+    shortName: 'AirShackle',
     tier: 'Flagship',
     protocol: 'Matter + UWB',
     firmware: 'v4.2.1',
-    tagline: 'Hands-free UWB proximity unlock, NFC tap, Touch ID & Guest OTP.',
+    tagline:
+        'Hands-free UWB shackle release, NFC tap, 3D fingerprint & Guest OTP.',
     capabilities: [
       LockCapability.autoLock,
       LockCapability.uwbProximity,
@@ -55,44 +54,21 @@ enum LockModelType {
     ],
     featureLabels: [
       'Battery',
-      'UWB Auto',
+      'UWB Hands-Free',
       'NFC Tap',
       'Touch ID',
-      'Guest OTP',
+      'One-Time PIN',
     ],
   ),
-  visionCam(
-    id: 'vision-cam',
-    displayName: 'Halo Vision AI',
-    shortName: 'Vision AI',
-    tier: 'AI Vision',
-    protocol: 'Wi-Fi 6 + Matter',
-    firmware: 'v5.0.3',
-    tagline: '3D Radar Face ID, 2K HDR doorbell cam & two-way voice intercom.',
-    capabilities: [
-      LockCapability.autoLock,
-      LockCapability.faceId,
-      LockCapability.visionCam,
-      LockCapability.intercom,
-      LockCapability.guestPin,
-      LockCapability.tamperAlarm,
-    ],
-    featureLabels: [
-      'Battery',
-      '3D Face ID',
-      '2K Cam',
-      'Intercom',
-      'Guest OTP',
-    ],
-  ),
-  sentinelBio(
-    id: 'sentinel-bio',
-    displayName: 'Sentinel Pro Bio',
-    shortName: 'Sentinel Bio',
+  bioPadlock(
+    id: 'bio-padlock',
+    displayName: 'TapLock Bio Pro',
+    shortName: 'TapLock Bio',
     tier: 'Pro',
-    protocol: 'BLE 5.3 + Wi-Fi 6',
+    protocol: 'BLE 5.3 + Wi-Fi',
     firmware: 'v3.4.2',
-    tagline: '3D fingerprint sensor, temporary guest PINs & tamper siren.',
+    tagline:
+        'Capacitive fingerprint padlock with temporary access PINs & cut alarm.',
     capabilities: [
       LockCapability.autoLock,
       LockCapability.biometric,
@@ -101,20 +77,46 @@ enum LockModelType {
     ],
     featureLabels: [
       'Battery',
-      'Auto-Lock',
+      'Auto-Relock',
       'Touch ID',
-      'Guest OTP',
-      'Tamper Siren',
+      'One-Time PIN',
+      'Cut Alarm',
     ],
   ),
-  solarGate(
-    id: 'solar-gate',
-    displayName: 'Helios Solar Gate',
+  cargoScan(
+    id: 'cargo-scan',
+    displayName: 'CargoLock Fleet Pro',
+    shortName: 'CargoLock',
+    tier: 'Logistics',
+    protocol: 'LTE-M + BLE',
+    firmware: 'v3.6.0',
+    tagline:
+        'Logistics container padlock with courier OTP PIN, NFC badge, shock sensor & GPS.',
+    capabilities: [
+      LockCapability.autoLock,
+      LockCapability.guestPin,
+      LockCapability.nfcTap,
+      LockCapability.dropSensor,
+      LockCapability.tamperAlarm,
+      LockCapability.geoTelemetry,
+    ],
+    featureLabels: [
+      'Battery',
+      'Courier OTP',
+      'NFC Badge',
+      'Shock Sensor',
+      'GPS Tag',
+    ],
+  ),
+  solarPadlock(
+    id: 'solar-padlock',
+    displayName: 'Helios Solar Padlock',
     shortName: 'Helios Solar',
     tier: 'Outdoor Solar',
     protocol: 'Zigbee + BLE',
     firmware: 'v2.8.0',
-    tagline: 'IP68 outdoor gate lock with solar trickle charging & finder.',
+    tagline:
+        'IP68 weatherproof gate padlock with solar trickle strip & finder beep.',
     capabilities: [
       LockCapability.autoLock,
       LockCapability.solarCharge,
@@ -124,18 +126,19 @@ enum LockModelType {
     featureLabels: [
       'Battery + Solar',
       'IP68 Seal',
-      'Auto-Lock',
+      'Auto-Relock',
       'Finder Beep',
     ],
   ),
   titanVault(
     id: 'titan-vault',
-    displayName: 'Titan Vault Industrial',
+    displayName: 'Titan Boron Vault',
     shortName: 'Titan Vault',
     tier: 'Industrial',
     protocol: 'LoRaWAN + BLE',
     firmware: 'v3.9.0',
-    tagline: 'Dual-Auth shield, NFC keycard, 110dB seismic siren & GPS tag.',
+    tagline:
+        'Boron-steel shackle padlock with Dual-Auth shield, NFC keycard & 110dB siren.',
     capabilities: [
       LockCapability.autoLock,
       LockCapability.dualAuth,
@@ -147,7 +150,7 @@ enum LockModelType {
       'Battery',
       'Dual-Auth',
       'NFC Keycard',
-      'Seismic Siren',
+      '110dB Siren',
       'GPS Tag',
     ],
   ),
@@ -158,14 +161,15 @@ enum LockModelType {
     tier: 'Entry',
     protocol: 'BLE 5.3',
     firmware: 'v2.1.4',
-    tagline: 'Compact everyday padlock with Auto-Lock & acoustic 85 dB finder.',
+    tagline:
+        'Compact steel-shackle padlock with Auto-Relock & 85 dB acoustic finder.',
     capabilities: [
       LockCapability.autoLock,
       LockCapability.findBeep,
     ],
     featureLabels: [
       'Battery',
-      'Auto-Lock',
+      'Auto-Relock',
       'Acoustic Finder',
     ],
   );
@@ -195,7 +199,7 @@ enum LockModelType {
   bool supports(LockCapability capability) => capabilities.contains(capability);
 
   LockFeatures get defaultFeatures => switch (this) {
-        LockModelType.aegisUwb => const LockFeatures(
+        LockModelType.uwbShackle => const LockFeatures(
             autoLockEnabled: true,
             autoLockSeconds: 30,
             biometricEnabled: true,
@@ -204,21 +208,20 @@ enum LockModelType {
             nfcEnabled: true,
             tamperAlarmEnabled: true,
           ),
-        LockModelType.visionCam => const LockFeatures(
-            autoLockEnabled: true,
-            autoLockSeconds: 20,
-            faceIdEnabled: true,
-            cameraMotionEnabled: true,
-            intercomEnabled: true,
-            tamperAlarmEnabled: true,
-          ),
-        LockModelType.sentinelBio => const LockFeatures(
+        LockModelType.bioPadlock => const LockFeatures(
             autoLockEnabled: true,
             autoLockSeconds: 30,
             biometricEnabled: true,
             tamperAlarmEnabled: true,
           ),
-        LockModelType.solarGate => const LockFeatures(
+        LockModelType.cargoScan => const LockFeatures(
+            autoLockEnabled: true,
+            autoLockSeconds: 30,
+            nfcEnabled: true,
+            tamperAlarmEnabled: true,
+            dropSensorEnabled: true,
+          ),
+        LockModelType.solarPadlock => const LockFeatures(
             autoLockEnabled: true,
             autoLockSeconds: 45,
             solarBoostEnabled: true,
@@ -255,10 +258,8 @@ class LockFeatures {
     this.nfcEnabled = false,
     this.tamperAlarmEnabled = false,
     this.dualAuthEnabled = false,
-    this.faceIdEnabled = false,
-    this.cameraMotionEnabled = false,
-    this.intercomEnabled = false,
     this.solarBoostEnabled = false,
+    this.dropSensorEnabled = false,
   });
 
   final bool autoLockEnabled;
@@ -269,10 +270,8 @@ class LockFeatures {
   final bool nfcEnabled;
   final bool tamperAlarmEnabled;
   final bool dualAuthEnabled;
-  final bool faceIdEnabled;
-  final bool cameraMotionEnabled;
-  final bool intercomEnabled;
   final bool solarBoostEnabled;
+  final bool dropSensorEnabled;
 
   LockFeatures copyWith({
     bool? autoLockEnabled,
@@ -283,10 +282,8 @@ class LockFeatures {
     bool? nfcEnabled,
     bool? tamperAlarmEnabled,
     bool? dualAuthEnabled,
-    bool? faceIdEnabled,
-    bool? cameraMotionEnabled,
-    bool? intercomEnabled,
     bool? solarBoostEnabled,
+    bool? dropSensorEnabled,
   }) {
     return LockFeatures(
       autoLockEnabled: autoLockEnabled ?? this.autoLockEnabled,
@@ -298,10 +295,8 @@ class LockFeatures {
       nfcEnabled: nfcEnabled ?? this.nfcEnabled,
       tamperAlarmEnabled: tamperAlarmEnabled ?? this.tamperAlarmEnabled,
       dualAuthEnabled: dualAuthEnabled ?? this.dualAuthEnabled,
-      faceIdEnabled: faceIdEnabled ?? this.faceIdEnabled,
-      cameraMotionEnabled: cameraMotionEnabled ?? this.cameraMotionEnabled,
-      intercomEnabled: intercomEnabled ?? this.intercomEnabled,
       solarBoostEnabled: solarBoostEnabled ?? this.solarBoostEnabled,
+      dropSensorEnabled: dropSensorEnabled ?? this.dropSensorEnabled,
     );
   }
 
@@ -315,10 +310,8 @@ class LockFeatures {
       'nfcEnabled': nfcEnabled,
       'tamperAlarmEnabled': tamperAlarmEnabled,
       'dualAuthEnabled': dualAuthEnabled,
-      'faceIdEnabled': faceIdEnabled,
-      'cameraMotionEnabled': cameraMotionEnabled,
-      'intercomEnabled': intercomEnabled,
       'solarBoostEnabled': solarBoostEnabled,
+      'dropSensorEnabled': dropSensorEnabled,
     };
   }
 
@@ -343,13 +336,10 @@ class LockFeatures {
           (map['tamperAlarmEnabled'] as bool?) ?? defaults.tamperAlarmEnabled,
       dualAuthEnabled:
           (map['dualAuthEnabled'] as bool?) ?? defaults.dualAuthEnabled,
-      faceIdEnabled: (map['faceIdEnabled'] as bool?) ?? defaults.faceIdEnabled,
-      cameraMotionEnabled: (map['cameraMotionEnabled'] as bool?) ??
-          defaults.cameraMotionEnabled,
-      intercomEnabled:
-          (map['intercomEnabled'] as bool?) ?? defaults.intercomEnabled,
       solarBoostEnabled:
           (map['solarBoostEnabled'] as bool?) ?? defaults.solarBoostEnabled,
+      dropSensorEnabled:
+          (map['dropSensorEnabled'] as bool?) ?? defaults.dropSensorEnabled,
     );
   }
 }
@@ -363,7 +353,7 @@ class SmartLock {
     required this.battery,
     required this.updatedAt,
     this.model = LockModelType.coreMini,
-    this.room = 'Entrance',
+    this.zone = 'Warehouse',
     this.firmware = 'v2.1.4',
     this.signalStrength = -52,
     this.guestPin,
@@ -377,7 +367,7 @@ class SmartLock {
   final int battery;
   final DateTime? updatedAt;
   final LockModelType model;
-  final String room;
+  final String zone;
   final String firmware;
   final int signalStrength;
   final String? guestPin;
@@ -401,12 +391,14 @@ class SmartLock {
 
     return SmartLock(
       id: doc.id,
-      name: (data['name'] as String?) ?? 'Unnamed Lock',
+      name: (data['name'] as String?) ?? 'Unnamed Padlock',
       serial: (data['serial'] as String?) ?? '',
       status: LockStatus.fromString(data['status'] as String?),
       battery: batteryValue.clamp(0, 100),
       model: model,
-      room: (data['room'] as String?) ?? 'Entrance',
+      zone: (data['zone'] as String?) ??
+          (data['room'] as String?) ??
+          'Warehouse',
       firmware: (data['firmware'] as String?) ?? model.firmware,
       signalStrength: (data['signalStrength'] as num?)?.round() ?? -52,
       guestPin: data['guestPin'] as String?,
@@ -420,7 +412,7 @@ class DiscoveredIotDevice {
   const DiscoveredIotDevice({
     required this.id,
     required this.suggestedName,
-    required this.room,
+    required this.zone,
     required this.serial,
     required this.model,
     required this.battery,
@@ -430,7 +422,7 @@ class DiscoveredIotDevice {
 
   final String id;
   final String suggestedName;
-  final String room;
+  final String zone;
   final String serial;
   final LockModelType model;
   final int battery;
@@ -453,53 +445,53 @@ List<DiscoveredIotDevice> discoverNearbyMockLocks() {
   return <DiscoveredIotDevice>[
     DiscoveredIotDevice(
       id: 'ble-${DateTime.now().millisecondsSinceEpoch}-1',
-      suggestedName: 'Master Balcony Door',
-      room: 'Bedroom',
+      suggestedName: 'East Warehouse Gate',
+      zone: 'Warehouse',
       serial: generateValidSerial(),
-      model: LockModelType.visionCam,
-      battery: 96,
-      rssi: -39,
-      distanceLabel: '0.6m away',
+      model: LockModelType.uwbShackle,
+      battery: 95,
+      rssi: -40,
+      distanceLabel: '0.7m away',
     ),
     DiscoveredIotDevice(
       id: 'ble-${DateTime.now().millisecondsSinceEpoch}-2',
-      suggestedName: 'Backyard Pool Gate',
-      room: 'Garden',
+      suggestedName: 'Freight Trailer #12',
+      zone: 'Loading Dock',
       serial: generateValidSerial(),
-      model: LockModelType.solarGate,
-      battery: 100,
-      rssi: -47,
-      distanceLabel: '1.8m away',
+      model: LockModelType.cargoScan,
+      battery: 88,
+      rssi: -46,
+      distanceLabel: '1.4m away',
     ),
     DiscoveredIotDevice(
       id: 'ble-${DateTime.now().millisecondsSinceEpoch}-3',
-      suggestedName: 'Office Smart Entry',
-      room: 'Studio',
+      suggestedName: 'South Perimeter Fence',
+      zone: 'Perimeter',
       serial: generateValidSerial(),
-      model: LockModelType.aegisUwb,
-      battery: 89,
-      rssi: -44,
-      distanceLabel: '1.2m away',
+      model: LockModelType.solarPadlock,
+      battery: 100,
+      rssi: -49,
+      distanceLabel: '2.0m away',
     ),
     DiscoveredIotDevice(
       id: 'ble-${DateTime.now().millisecondsSinceEpoch}-4',
-      suggestedName: 'Battery Vault Locker',
-      room: 'Garage',
+      suggestedName: 'Fuel Tank Enclosure',
+      zone: 'Utility',
       serial: generateValidSerial(),
       model: LockModelType.titanVault,
       battery: 91,
-      rssi: -58,
-      distanceLabel: '3.2m away',
+      rssi: -57,
+      distanceLabel: '3.1m away',
     ),
     DiscoveredIotDevice(
       id: 'ble-${DateTime.now().millisecondsSinceEpoch}-5',
-      suggestedName: 'Gym Locker Cabinet',
-      room: 'Storage',
+      suggestedName: 'Parts Cabinet Locker',
+      zone: 'Workshop',
       serial: generateValidSerial(),
       model: LockModelType.coreMini,
       battery: 74,
       rssi: -64,
-      distanceLabel: '4.1m away',
+      distanceLabel: '4.2m away',
     ),
   ];
 }

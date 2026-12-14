@@ -93,7 +93,7 @@ export function LockListPage() {
         lock.name.toLowerCase().includes(q) ||
         lock.serial.toLowerCase().includes(q) ||
         spec.name.toLowerCase().includes(q) ||
-        lock.room.toLowerCase().includes(q)
+        lock.zone.toLowerCase().includes(q)
       );
     });
   }, [locks, searchQuery, filter]);
@@ -163,11 +163,11 @@ export function LockListPage() {
       >
         <Stack gap="1">
           <Heading as="h1" textStyle="2xl">
-            Smart Locks
+            Smart Padlocks
           </Heading>
           <Text fontSize="sm" color="fg.muted">
-            Monitor battery health, hardware models, and lock controls in real
-            time.
+            Monitor padlock batteries, shackle security, and hardware models in
+            real time.
           </Text>
         </Stack>
 
@@ -324,7 +324,7 @@ export function LockListPage() {
               bg="gray.surface.bg"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by name, serial (LK000123), room, or model..."
+              placeholder="Search by padlock name, serial (LK000101), zone, or model..."
               aria-label="Search locks by name or serial"
             />
           </InputGroup>
@@ -527,20 +527,15 @@ export function LockListPage() {
                           NFC
                         </Badge>
                       )}
-                    {spec.capabilities.includes('faceId') &&
-                      lock.features.faceIdEnabled && (
-                        <Badge size="sm" variant="subtle" colorPalette="blue">
-                          3D Face ID
+                    {spec.capabilities.includes('dropSensor') &&
+                      lock.features.dropSensorEnabled && (
+                        <Badge size="sm" variant="subtle" colorPalette="orange">
+                          Shock Sensor
                         </Badge>
                       )}
-                    {spec.capabilities.includes('visionCam') && (
-                      <Badge size="sm" variant="subtle" colorPalette="indigo">
-                        2K Cam
-                      </Badge>
-                    )}
                     {spec.capabilities.includes('solarCharge') && (
                       <Badge size="sm" variant="subtle" colorPalette="green">
-                        Solar +12W
+                        Solar +4.2W
                       </Badge>
                     )}
                   </HStack>

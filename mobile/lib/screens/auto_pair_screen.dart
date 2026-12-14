@@ -404,7 +404,7 @@ class _PairingHandshakeSheetState extends State<_PairingHandshakeSheet> {
         serial: widget.device.serial,
         battery: widget.device.battery,
         model: widget.device.model,
-        room: widget.device.room,
+        zone: widget.device.zone,
         signalStrength: widget.device.rssi,
       );
 
@@ -481,7 +481,7 @@ class _PairingHandshakeSheetState extends State<_PairingHandshakeSheet> {
           Text(
             _error ??
                 (_done
-                    ? '${widget.device.model.displayName} is now connected to your home.'
+                    ? '${widget.device.model.displayName} is now synced to your padlock fleet.'
                     : _steps[_step]),
             style: textTheme.bodyMedium?.copyWith(
               color: colorScheme.onSurfaceVariant,
@@ -520,17 +520,17 @@ class _ManualModelAddSheet extends StatefulWidget {
 class _ManualModelAddSheetState extends State<_ManualModelAddSheet> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
-  final _roomCtrl = TextEditingController(text: 'Front Entry');
+  final _zoneCtrl = TextEditingController(text: 'Warehouse');
   final _serialCtrl = TextEditingController(text: generateValidSerial());
   final _batteryCtrl = TextEditingController(text: '100');
-  LockModelType _model = LockModelType.aegisUwb;
+  LockModelType _model = LockModelType.uwbShackle;
   bool _saving = false;
   String? _error;
 
   @override
   void dispose() {
     _nameCtrl.dispose();
-    _roomCtrl.dispose();
+    _zoneCtrl.dispose();
     _serialCtrl.dispose();
     _batteryCtrl.dispose();
     super.dispose();
@@ -548,7 +548,7 @@ class _ManualModelAddSheetState extends State<_ManualModelAddSheet> {
         serial: _serialCtrl.text,
         battery: int.parse(_batteryCtrl.text.trim()),
         model: _model,
-        room: _roomCtrl.text,
+        zone: _zoneCtrl.text,
       );
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
@@ -574,10 +574,10 @@ class _ManualModelAddSheetState extends State<_ManualModelAddSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Register Smart Lock by Model', style: textTheme.titleLarge),
+            Text('Register Smart Padlock by Model', style: textTheme.titleLarge),
             const SizedBox(height: 4),
             Text(
-              'Choose hardware model to unlock its tailored smart features.',
+              'Choose padlock hardware model to configure its smart features.',
               style: textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -636,11 +636,11 @@ class _ManualModelAddSheetState extends State<_ManualModelAddSheet> {
             TextFormField(
               controller: _nameCtrl,
               decoration: const InputDecoration(
-                labelText: 'Lock Name',
-                hintText: 'e.g., Main Studio Door',
+                labelText: 'Padlock Name',
+                hintText: 'e.g., Warehouse Gate',
               ),
               validator: (v) => (v == null || v.trim().isEmpty)
-                  ? 'Lock name is required.'
+                  ? 'Padlock name is required.'
                   : null,
             ),
             const SizedBox(height: 12),
@@ -679,8 +679,11 @@ class _ManualModelAddSheetState extends State<_ManualModelAddSheet> {
             ),
             const SizedBox(height: 12),
             TextFormField(
-              controller: _roomCtrl,
-              decoration: const InputDecoration(labelText: 'Room / Zone'),
+              controller: _zoneCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Site / Zone',
+                hintText: 'e.g., Warehouse, Loading Dock',
+              ),
             ),
             const SizedBox(height: 18),
             SizedBox(

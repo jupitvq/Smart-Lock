@@ -21,8 +21,8 @@ A full-stack **Lock Manager** application for smart padlocks built with **Fireba
 - Built with **Park UI** (`@ark-ui/react` + **Panda CSS**) and **Lucide** icons (`lucide-react`).
 - Login page with email/password validation, friendly error mapping, and an emulator autofill helper.
 - Real-time Lock List with search by **name, serial, room, or hardware model**, status filter segments, status badges, battery indicators (**red under 20%**), and a low-battery warning banner.
-- **Auto-Pairing Radar (BLE / Matter)** & **Manual Add Lock** modal with inline validation errors and **4 hardware models** (`LockCore Mini`, `Sentinel Pro Bio`, `Aegis Ultra UWB`, `Titan Vault Industrial`) — each unlocking different smart features while keeping battery monitoring across all models.
-- Lock Detail page with **model-adaptive smart controls** (Auto-Lock timer, UWB proximity, Biometric Touch ID, Guest OTP PIN, NFC tap, Dual-Auth shield, Tamper siren, Acoustic finder) and the **10 most recent activities** in real time.
+- **Auto-Pairing Radar (BLE / Matter)** & **Manual Add Lock** modal with inline validation errors and **6 smart padlock models** (`AirShackle UWB Pro`, `TapLock Bio Pro`, `CargoLock Fleet Pro`, `Helios Solar Padlock`, `Titan Boron Vault`, `LockCore Mini`) — each unlocking different padlock features while keeping battery monitoring across all models.
+- Lock Detail page with **model-adaptive padlock controls** (Auto-Relock timer, UWB proximity, Biometric Touch ID, Guest/Courier OTP PIN, NFC tap, Dual-Auth shield, Cargo shock sensor, Solar trickle boost, Tamper siren, Acoustic finder), Park UI **Toast notifications**, **action cooldowns**, and the **10 most recent activities** in real time.
 - **Bonus**: real-time cross-client updates (`onSnapshot`) and persisted **Dark Mode** toggle.
 
 ### Mobile App (`mobile/`)
@@ -91,7 +91,7 @@ npm run seed:reset
 ```
 This creates:
 - User: `test@example.com` / `password`
-- 8 locks across 6 models (`Aegis Ultra UWB`, `Halo Vision AI`, `Sentinel Pro Bio`, `Helios Solar Gate`, `Titan Vault Industrial`, `LockCore Mini`) — including 3 locks under 20% battery (`14%`, `8%`, `17%`).
+- 8 smart padlocks across 6 padlock models (`AirShackle UWB Pro`, `TapLock Bio Pro`, `CargoLock Fleet Pro`, `Helios Solar Padlock`, `Titan Boron Vault`, `LockCore Mini`) — including 3 padlocks under 20% battery (`14%`, `8%`, `17%`).
 
 ### 4. Run the Web App
 Open Terminal 3 in the repository root:

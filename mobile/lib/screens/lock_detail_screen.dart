@@ -48,7 +48,6 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
   bool _ringingFinder = false;
   bool _scanningBiometric = false;
   bool _tappingNfc = false;
-  bool _intercomActive = false;
 
   @override
   void initState() {
@@ -222,7 +221,7 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
     }
   }
 
-  Future<void> _simulateBiometric(SmartLock lock, {bool isFace = false}) async {
+  Future<void> _simulateBiometric(SmartLock lock) async {
     if (_scanningBiometric || _isToggling) return;
     setState(() => _scanningBiometric = true);
     await Future<void>.delayed(const Duration(milliseconds: 650));
@@ -231,7 +230,7 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
     await _handleToggle(
       lock,
       bypassDualAuth: true,
-      sourceLabel: isFace ? '3D Face ID verified (99.8%)' : 'Touch ID verified',
+      sourceLabel: 'Touch ID verified (99.6%)',
     );
   }
 
@@ -254,15 +253,6 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
     _toast('Beeping "${lock.name}" at 85 dB over BLE 5.3...');
     await Future<void>.delayed(const Duration(seconds: 2));
     if (mounted) setState(() => _ringingFinder = false);
-  }
-
-  Future<void> _toggleIntercom(SmartLock lock) async {
-    setState(() => _intercomActive = !_intercomActive);
-    _toast(
-      _intercomActive
-          ? 'Two-way voice intercom active on "${lock.name}"'
-          : 'Intercom muted',
-    );
   }
 
   List<_QuickModeAction> _buildQuickModes(SmartLock lock) {
@@ -297,34 +287,19 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
         ),
       );
     }
-    if (lock.supports(LockCapability.faceId)) {
+    if (lock.supports(LockCapability.dropSensor)) {
       modes.add(
         _QuickModeAction(
-          label: 'Face ID',
-          icon: Symbols.face_unlock_rounded,
-          active: lock.features.faceIdEnabled,
-          onTap: () => _updateFeature(
-            lock,
-            lock.features.copyWith(faceIdEnabled: !lock.features.faceIdEnabled),
-            toastMessage:
-                '3D Face ID ${!lock.features.faceIdEnabled ? 'enabled' : 'disabled'}',
-          ),
-        ),
-      );
-    }
-    if (lock.supports(LockCapability.visionCam)) {
-      modes.add(
-        _QuickModeAction(
-          label: '2K Cam',
-          icon: Symbols.videocam_rounded,
-          active: lock.features.cameraMotionEnabled,
+          label: 'Shock',
+          icon: Symbols.local_shipping_rounded,
+          active: lock.features.dropSensorEnabled,
           onTap: () => _updateFeature(
             lock,
             lock.features.copyWith(
-              cameraMotionEnabled: !lock.features.cameraMotionEnabled,
+              dropSensorEnabled: !lock.features.dropSensorEnabled,
             ),
             toastMessage:
-                'Motion Cam ${!lock.features.cameraMotionEnabled ? 'armed' : 'paused'}',
+                'Impact sensor ${!lock.features.dropSensorEnabled ? 'armed' : 'paused'}',
           ),
         ),
       );
@@ -536,16 +511,16 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
                       : SmartHomeColors.unlockedLightFg);
 
           final rightStatValue = lock.supports(LockCapability.solarCharge)
-              ? '+12.4W'
-              : lock.supports(LockCapability.visionCam)
-                  ? '2K HDR'
+              ? '+4.2W'
+              : lock.supports(LockCapability.dropSensor)
+                  ? 'Shock OK'
                   : lock.supports(LockCapability.uwbProximity)
                       ? '${lock.features.proximityRangeMeters.toStringAsFixed(1)}m'
                       : lock.firmware;
           final rightStatLabel = lock.supports(LockCapability.solarCharge)
               ? 'Solar'
-              : lock.supports(LockCapability.visionCam)
-                  ? 'Camera'
+              : lock.supports(LockCapability.dropSensor)
+                  ? '3-Axis'
                   : lock.supports(LockCapability.uwbProximity)
                       ? 'UWB Range'
                       : 'Firmware';
@@ -972,138 +947,58 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
 
               const SizedBox(height: 18),
 
-              // 4. MODEL-SPECIFIC SMART HARDWARE CARDS
-              // Halo Vision AI: Live 2K Doorbell Cam + 3D Face ID + Intercom
-              if (lock.supports(LockCapability.visionCam)) ...[
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF141328), Color(0xFF231D42)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(26),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEF4444),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              '● LIVE · 2K HDR',
-                              style: textTheme.labelSmall?.copyWith(
-                                color: Colors.white,
-                                fontSize: 10,
-                              ),
-                            ),
+              // 4. MODEL-SPECIFIC SMART PADLOCK HARDWARE CARDS
+              // CargoLock Fleet Pro: Impact / Drop Sensor + GPS Logistics Card
+              if (lock.supports(LockCapability.dropSensor)) ...[
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? SmartHomeColors.unlockedDarkBg
+                                : SmartHomeColors.unlockedLightBg,
+                            borderRadius: BorderRadius.circular(16),
                           ),
-                          const Spacer(),
-                          Text(
-                            lock.features.cameraMotionEnabled
-                                ? 'AI Motion Armed'
-                                : 'Motion Paused',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: Colors.white70,
-                              fontSize: 11,
-                            ),
+                          child: Icon(
+                            Symbols.local_shipping_rounded,
+                            fill: 1,
+                            color: isDark
+                                ? SmartHomeColors.unlockedDarkFg
+                                : SmartHomeColors.unlockedLightFg,
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-                      Center(
-                        child: Column(
-                          children: [
-                            Icon(
-                              Symbols.videocam_rounded,
-                              size: 40,
-                              color: Colors.white.withValues(alpha: 0.78),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              '${lock.room} · Entrance Clear',
-                              style: textTheme.titleSmall?.copyWith(
-                                color: Colors.white,
-                              ),
-                            ),
-                            Text(
-                              'IR Night Vision Active · Wide 165° FOV',
-                              style: textTheme.bodySmall?.copyWith(
-                                color: Colors.white60,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
                         ),
-                      ),
-                      const SizedBox(height: 18),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: FilledButton.tonalIcon(
-                              onPressed: (!lock.features.faceIdEnabled ||
-                                      _scanningBiometric ||
-                                      cd > 0)
-                                  ? null
-                                  : () => _simulateBiometric(
-                                        lock,
-                                        isFace: true,
-                                      ),
-                              style: FilledButton.styleFrom(
-                                backgroundColor:
-                                    Colors.white.withValues(alpha: 0.15),
-                                foregroundColor: Colors.white,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Cargo Shock & Drop Sensor',
+                                  style: textTheme.titleSmall),
+                              Text(
+                                lock.features.dropSensorEnabled
+                                    ? '3-axis accelerometer armed · Shackle intact'
+                                    : 'Impact telemetry paused',
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                  fontSize: 11.5,
+                                ),
                               ),
-                              icon: const Icon(Symbols.face_unlock_rounded,
-                                  size: 18),
-                              label: Text(
-                                _scanningBiometric ? 'Scanning' : '3D Face ID',
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                            ),
+                            ],
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: FilledButton.tonalIcon(
-                              onPressed: () => _toggleIntercom(lock),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: _intercomActive
-                                    ? SmartHomeColors.darkLime
-                                    : Colors.white.withValues(alpha: 0.15),
-                                foregroundColor: _intercomActive
-                                    ? const Color(0xFF140F24)
-                                    : Colors.white,
-                              ),
-                              icon: Icon(
-                                _intercomActive
-                                    ? Symbols.mic_rounded
-                                    : Symbols.mic_none_rounded,
-                                size: 18,
-                              ),
-                              label: Text(
-                                _intercomActive ? 'Speaking' : 'Intercom',
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
               ],
 
-              // Helios Solar Gate: Solar Harvest Card
+              // Helios Solar Padlock: Solar Trickle Strip Card
               if (lock.supports(LockCapability.solarCharge)) ...[
                 Card(
                   child: Padding(
@@ -1135,7 +1030,7 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
                               Text('Solar Trickle Charging',
                                   style: textTheme.titleSmall),
                               Text(
-                                '+12.4W Peak Sun · IP68 Weatherproof Seal OK',
+                                '+4.2W Outdoor Strip · IP68 Padlock Seal OK',
                                 style: textTheme.bodySmall?.copyWith(
                                   color: colorScheme.onSurfaceVariant,
                                   fontSize: 11.5,

@@ -20,6 +20,7 @@ class LockService {
       : _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _firestore;
+  static const Duration _writeTimeout = Duration(seconds: 25);
 
   CollectionReference<Map<String, dynamic>> get _locksRef =>
       _firestore.collection('locks');
@@ -58,8 +59,8 @@ class LockService {
         );
   }
 
-  /// Atomically updates the lock status and appends an audit activity entry
-  /// in a single Firestore batched write.
+  /// Atomically updates the padlock status and appends an audit activity entry
+  /// in a single Firestore batched write (per spec).
   Future<LockStatus> toggleLockStatus({
     required String lockId,
     required LockStatus currentStatus,
@@ -81,11 +82,11 @@ class LockService {
     });
 
     try {
-      await batch.commit().timeout(const Duration(seconds: 12));
+      await batch.commit().timeout(_writeTimeout);
       return nextStatus;
     } on TimeoutException {
       throw const LockServiceException(
-        'No internet connection or server did not respond. Please try again.',
+        'No internet connection or Firebase Emulator did not respond. Please try again.',
         isNetworkError: true,
       );
     } on FirebaseException catch (e) {
@@ -116,7 +117,7 @@ class LockService {
     }
 
     try {
-      await batch.commit().timeout(const Duration(seconds: 12));
+      await batch.commit().timeout(_writeTimeout);
       return unlocked.length;
     } on TimeoutException {
       throw const LockServiceException(
@@ -134,7 +135,7 @@ class LockService {
     required int battery,
     required LockModelType model,
     LockStatus status = LockStatus.locked,
-    String room = 'Main Area',
+    String zone = 'Warehouse',
     int signalStrength = -48,
   }) async {
     final payload = <String, dynamic>{
@@ -143,7 +144,7 @@ class LockService {
       'status': status.value,
       'battery': battery.clamp(0, 100),
       'model': model.id,
-      'room': room.trim().isEmpty ? 'Main Area' : room.trim(),
+      'zone': zone.trim().isEmpty ? 'Warehouse' : zone.trim(),
       'firmware': model.firmware,
       'signalStrength': signalStrength,
       'features': model.defaultFeatures.toMap(),
@@ -155,13 +156,11 @@ class LockService {
     }
 
     try {
-      final docRef = await _locksRef
-          .add(payload)
-          .timeout(const Duration(seconds: 12));
+      final docRef = await _locksRef.add(payload).timeout(_writeTimeout);
       return docRef.id;
     } on TimeoutException {
       throw const LockServiceException(
-        'Connection timed out while pairing lock.',
+        'Connection timed out while pairing padlock. Check Firebase Emulator.',
         isNetworkError: true,
       );
     } on FirebaseException catch (e) {
@@ -183,10 +182,7 @@ class LockService {
     }
 
     try {
-      await _locksRef
-          .doc(lockId)
-          .update(payload)
-          .timeout(const Duration(seconds: 12));
+      await _locksRef.doc(lockId).update(payload).timeout(_writeTimeout);
     } on TimeoutException {
       throw const LockServiceException(
         'No internet connection. Feature change was not saved.',
@@ -210,7 +206,7 @@ class LockService {
       );
     }
     return LockServiceException(
-      e.message ?? 'Failed to update lock (${e.code}).',
+      e.message ?? 'Failed to update padlock (${e.code}).',
     );
   }
 }

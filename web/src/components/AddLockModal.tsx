@@ -74,8 +74,8 @@ export function AddLockModal({
 }: AddLockModalProps) {
   const [activeTab, setActiveTab] = useState<'pair' | 'manual'>(defaultTab);
   const [values, setValues] = useState<AddLockFormValues>(INITIAL_VALUES);
-  const [selectedModel, setSelectedModel] = useState<LockModelId>('aegis-uwb');
-  const [room, setRoom] = useState('Main Entry');
+  const [selectedModel, setSelectedModel] = useState<LockModelId>('uwb-shackle');
+  const [zone, setZone] = useState('Warehouse');
   const [errors, setErrors] = useState<AddLockValidationErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -92,8 +92,8 @@ export function AddLockModal({
     if (open) {
       setActiveTab(defaultTab);
       setValues(INITIAL_VALUES);
-      setSelectedModel('aegis-uwb');
-      setRoom('Main Entry');
+      setSelectedModel('uwb-shackle');
+      setZone('Warehouse');
       setErrors({});
       setSubmitError(null);
       setSubmitting(false);
@@ -133,14 +133,14 @@ export function AddLockModal({
         battery: device.battery,
         status: 'locked',
         model: device.model,
-        room: device.room,
+        zone: device.zone,
       });
 
       setPairingDone(true);
       toaster.create({
         type: 'success',
         title: `Paired ${device.suggestedName}`,
-        description: `${LOCK_MODELS[device.model].name} (${device.serial}) synced to your home.`,
+        description: `${LOCK_MODELS[device.model].name} (${device.serial}) synced to Firestore.`,
         closable: true,
       });
       await new Promise((r) => window.setTimeout(r, 550));
@@ -166,7 +166,7 @@ export function AddLockModal({
       status: 'locked',
     });
     setSelectedModel(device.model);
-    setRoom(device.room);
+    setZone(device.zone);
     setErrors({});
     setSubmitError(null);
     setActiveTab('manual');
@@ -205,7 +205,7 @@ export function AddLockModal({
         battery: Number(values.battery.trim()),
         status: values.status,
         model: selectedModel,
-        room: room.trim() || 'Main Area',
+        zone: zone.trim() || 'Warehouse',
       });
       toaster.create({
         type: 'success',
@@ -260,11 +260,11 @@ export function AddLockModal({
                 <Icon size="md" color="indigo.11">
                   <Sparkles />
                 </Icon>
-                <Dialog.Title>Pair or Register Smart Lock</Dialog.Title>
+                <Dialog.Title>Pair or Register Smart Padlock</Dialog.Title>
               </HStack>
               <Dialog.Description>
-                Discover nearby BLE / Matter locks automatically or register by
-                hardware model &amp; serial.
+                Discover nearby BLE / Matter smart padlocks automatically or
+                register by padlock model &amp; serial.
               </Dialog.Description>
             </Dialog.Header>
 
@@ -651,13 +651,13 @@ export function AddLockModal({
                           </Field.Root>
 
                           <Field.Root>
-                            <Field.Label>Room / Zone</Field.Label>
+                            <Field.Label>Site / Zone</Field.Label>
                             <Input
-                              id="lock-room"
+                              id="lock-zone"
                               type="text"
-                              placeholder="e.g., Main Entry"
-                              value={room}
-                              onChange={(e) => setRoom(e.target.value)}
+                              placeholder="e.g., Warehouse, Loading Dock"
+                              value={zone}
+                              onChange={(e) => setZone(e.target.value)}
                               disabled={submitting}
                             />
                           </Field.Root>

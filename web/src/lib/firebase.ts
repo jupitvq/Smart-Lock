@@ -1,6 +1,10 @@
 import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth } from 'firebase/auth';
-import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
+import {
+  connectFirestoreEmulator,
+  getFirestore,
+  initializeFirestore,
+} from 'firebase/firestore';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'demo-api-key',
@@ -20,7 +24,12 @@ export const useEmulator = import.meta.env.VITE_USE_EMULATOR !== 'false';
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export const db = getFirestore(app);
+
+// Force long-polling against local HTTP/1.1 Firestore Emulator so concurrent
+// Web + Flutter Web tabs never stall Chrome's 6-connection WebChannel limit.
+export const db = useEmulator
+  ? initializeFirestore(app, { experimentalForceLongPolling: true })
+  : getFirestore(app);
 
 const globalForFirebase = globalThis as typeof globalThis & {
   __smartLockEmulatorsConnected?: boolean;

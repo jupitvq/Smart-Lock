@@ -6,7 +6,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   BellRing,
-  Camera,
   Clock,
   Copy,
   Cpu,
@@ -15,11 +14,10 @@ import {
   Lock,
   LockOpen,
   MapPin,
-  Mic,
   Nfc,
+  PackageCheck,
   Radar,
   RefreshCw,
-  ScanFace,
   ShieldAlert,
   Signal,
   Sun,
@@ -229,7 +227,6 @@ export function LockDetailPage() {
   const actuatorCd = getRemaining('actuator');
   const beepCd = getRemaining('beep');
   const sirenCd = getRemaining('siren');
-  const intercomCd = getRemaining('intercom');
   const pinCd = getRemaining('pin');
 
   return (
@@ -325,7 +322,7 @@ export function LockDetailPage() {
                       </Text>
                     </HStack>
                     <Text fontSize="xs" color="fg.muted">
-                      FW {lock.firmware} · {lock.room}
+                      FW {lock.firmware} · {lock.zone}
                     </Text>
                   </HStack>
 
@@ -509,32 +506,32 @@ export function LockDetailPage() {
                   </Card.Root>
                 )}
 
-                {/* 3D Face ID (Halo Vision AI) */}
-                {hasCapability(lock.model, 'faceId') && (
+                {/* Cargo Shock / Drop Tamper Sensor (CargoLock Fleet Pro) */}
+                {hasCapability(lock.model, 'dropSensor') && (
                   <Card.Root variant="subtle">
                     <Card.Body p="4" gap="3">
                       <Flex align="center" justify="space-between" gap="3">
                         <HStack gap="2.5">
-                          <Icon size="md" color="blue.11">
-                            <ScanFace />
+                          <Icon size="md" color="orange.11">
+                            <PackageCheck />
                           </Icon>
                           <Stack gap="0">
                             <Text fontSize="sm" fontWeight="semibold">
-                              3D Radar Face ID
+                              Cargo Impact &amp; Drop Sensor
                             </Text>
                             <Text fontSize="xs" color="fg.muted">
-                              IR depth anti-spoofing · 0.4s unlock
+                              3-axis accelerometer · detects forced shackle shock
                             </Text>
                           </Stack>
                         </HStack>
                         <Switch.Root
-                          checked={Boolean(lock.features.faceIdEnabled)}
+                          checked={Boolean(lock.features.dropSensorEnabled)}
                           disabled={savingFeature}
                           onCheckedChange={(d) =>
                             handleFeaturePatch(
-                              { faceIdEnabled: d.checked },
+                              { dropSensorEnabled: d.checked },
                               undefined,
-                              `3D Face ID ${d.checked ? 'enabled' : 'disabled'}`,
+                              `Shock sensor ${d.checked ? 'armed' : 'paused'}`,
                             )
                           }
                         >
@@ -543,91 +540,19 @@ export function LockDetailPage() {
                         </Switch.Root>
                       </Flex>
 
-                      <Button
-                        size="xs"
-                        variant="subtle"
-                        colorPalette="blue"
-                        disabled={
-                          !lock.features.faceIdEnabled ||
-                          toggling ||
-                          actuatorCd > 0
-                        }
-                        onClick={() =>
-                          handleToggle('3D Face ID verified (99.8% match)')
-                        }
-                      >
-                        <Icon size="xs">
-                          <ScanFace />
+                      <HStack gap="1.5" color="fg.muted">
+                        <Icon size="xs" color="orange.11">
+                          <MapPin />
                         </Icon>
-                        {actuatorCd > 0
-                          ? `Cooldown (${actuatorCd}s)`
-                          : 'Simulate 3D Face Scan'}
-                      </Button>
+                        <Text fontSize="xs" color="fg.muted">
+                          GPS Cargo Tag: -6.1214° S, 106.8891° E · LTE-M Active
+                        </Text>
+                      </HStack>
                     </Card.Body>
                   </Card.Root>
                 )}
 
-                {/* 2K HDR Camera & Two-Way Intercom (Halo Vision AI) */}
-                {hasCapability(lock.model, 'visionCam') && (
-                  <Card.Root variant="subtle">
-                    <Card.Body p="4" gap="3">
-                      <Flex align="center" justify="space-between" gap="3">
-                        <HStack gap="2.5">
-                          <Icon size="md" color="indigo.11">
-                            <Camera />
-                          </Icon>
-                          <Stack gap="0">
-                            <Text fontSize="sm" fontWeight="semibold">
-                              2K Doorbell Cam &amp; Intercom
-                            </Text>
-                            <Text fontSize="xs" color="fg.muted">
-                              HDR night vision · AI person detection
-                            </Text>
-                          </Stack>
-                        </HStack>
-                        <Switch.Root
-                          checked={Boolean(lock.features.cameraMotionEnabled)}
-                          disabled={savingFeature}
-                          onCheckedChange={(d) =>
-                            handleFeaturePatch(
-                              { cameraMotionEnabled: d.checked },
-                              undefined,
-                              `Motion alerts ${d.checked ? 'armed' : 'paused'}`,
-                            )
-                          }
-                        >
-                          <Switch.HiddenInput />
-                          <Switch.Control />
-                        </Switch.Root>
-                      </Flex>
-
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        colorPalette="indigo"
-                        disabled={intercomCd > 0}
-                        onClick={() =>
-                          triggerGimmick(
-                            'intercom',
-                            5,
-                            'Two-Way Intercom Active',
-                            `Streaming encrypted voice audio to "${lock.name}" (5s cooldown).`,
-                            'info',
-                          )
-                        }
-                      >
-                        <Icon size="xs">
-                          <Mic />
-                        </Icon>
-                        {intercomCd > 0
-                          ? `Intercom Cooldown (${intercomCd}s)`
-                          : 'Push-to-Talk Intercom'}
-                      </Button>
-                    </Card.Body>
-                  </Card.Root>
-                )}
-
-                {/* Solar Trickle Charging (Helios Solar Gate) */}
+                {/* Solar Trickle Charging (Helios Solar Padlock) */}
                 {hasCapability(lock.model, 'solarCharge') && (
                   <Card.Root variant="subtle">
                     <Card.Body p="4" gap="3">
@@ -638,10 +563,10 @@ export function LockDetailPage() {
                           </Icon>
                           <Stack gap="0">
                             <Text fontSize="sm" fontWeight="semibold">
-                              Solar Trickle Boost
+                              Solar Trickle Strip Boost
                             </Text>
                             <Text fontSize="xs" color="fg.muted">
-                              +12.4W harvest · IP68 weatherproof seal OK
+                              +4.2W trickle harvest · IP68 padlock seal OK
                             </Text>
                           </Stack>
                         </HStack>
@@ -653,7 +578,7 @@ export function LockDetailPage() {
                               { solarBoostEnabled: d.checked },
                               undefined,
                               `Solar Boost ${d.checked ? 'active' : 'standard'}`,
-                              'MPPT outdoor charge controller updated.',
+                              'Outdoor padlock solar controller updated.',
                             )
                           }
                         >
@@ -662,7 +587,7 @@ export function LockDetailPage() {
                         </Switch.Root>
                       </Flex>
                       <Badge size="sm" variant="subtle" colorPalette="green">
-                        Peak Sun · Est. 180 days autonomy
+                        Peak Sun · Est. 180 days standby
                       </Badge>
                     </Card.Body>
                   </Card.Root>
