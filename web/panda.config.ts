@@ -25,6 +25,11 @@ export default defineConfig({
   exclude: [],
   jsxFramework: 'react',
   outdir: 'styled-system',
+  staticCss: {
+    recipes: {
+      toast: ['*'],
+    },
+  },
 
   plugins: [
     {

@@ -25,6 +25,13 @@ const iconMap: Record<string, React.ElementType> = {
   error: CircleXIcon,
 }
 
+const colorMap: Record<string, string> = {
+  info: 'indigo.9',
+  warning: 'amber.9',
+  success: 'green.9',
+  error: 'red.9',
+}
+
 const Indicator = forwardRef<SVGSVGElement, IconProps>((props, ref) => {
   const toast = useToastContext()
 
@@ -32,7 +39,14 @@ const Indicator = forwardRef<SVGSVGElement, IconProps>((props, ref) => {
   if (!StatusIcon) return null
 
   return (
-    <Icon ref={ref} data-type={toast.type} {...props}>
+    <Icon
+      ref={ref}
+      data-type={toast.type}
+      color={colorMap[toast.type] ?? 'fg.default'}
+      flexShrink={0}
+      mt="0.5"
+      {...props}
+    >
       <StatusIcon />
     </Icon>
   )

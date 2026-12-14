@@ -3,20 +3,28 @@ import { defineSlotRecipe } from '@pandacss/dev'
 
 export const toast = defineSlotRecipe({
   className: 'toast',
+  jsx: ['Toaster', 'Toast'],
   slots: toastAnatomy.keys(),
   base: {
+    group: {
+      zIndex: 'toast',
+    },
     root: {
       alignItems: 'start',
       background: 'gray.surface.bg',
+      borderWidth: '1px',
+      borderColor: 'gray.outline.border',
       borderRadius: 'l3',
       boxShadow: 'lg',
       display: 'flex',
-      gap: '4',
+      gap: '3',
       height: 'var(--height)',
-      minWidth: 'sm',
+      minWidth: { base: 'calc(100vw - 2rem)', sm: '360px' },
+      maxWidth: '420px',
       opacity: 'var(--opacity)',
       overflowWrap: 'anywhere',
       p: '4',
+      pe: '10',
       position: 'relative',
       scale: 'var(--scale)',
       transitionDuration: 'slow',
@@ -29,7 +37,7 @@ export const toast = defineSlotRecipe({
     },
     title: {
       color: 'fg.default',
-      fontWeight: 'medium',
+      fontWeight: 'semibold',
       textStyle: 'sm',
     },
     description: {

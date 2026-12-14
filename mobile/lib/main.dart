@@ -10,6 +10,7 @@ import 'screens/login_screen.dart';
 import 'services/auth_service.dart';
 import 'services/lock_service.dart';
 import 'theme/app_theme.dart';
+import 'utils/web_emulator_bootstrap.dart';
 import 'widgets/state_views.dart';
 
 const bool kUseEmulator = bool.fromEnvironment(
@@ -34,12 +35,9 @@ String resolveEmulatorHost() {
     return kEmulatorHostOverride;
   }
   if (kIsWeb) {
-    // Match the browser's loopback hostname (localhost vs 127.0.0.1)
-    // to prevent Chrome cross-origin / socket pooling stalls.
-    final host = Uri.base.host;
-    if (host == 'localhost' || host == '127.0.0.1') {
-      return host;
-    }
+    // Firebase Auth Emulator binds IPv4 (0.0.0.0:9099) on Windows, while
+    // `localhost` resolves to IPv6 ::1 first (connection refused). Using
+    // 127.0.0.1 matches the React Web app and avoids IPv6 loopback stalls.
     return '127.0.0.1';
   }
   if (defaultTargetPlatform == TargetPlatform.android) {
@@ -53,13 +51,24 @@ Future<void> main() async {
 
   String? initError;
   try {
+    final emulatorHost = kUseEmulator ? resolveEmulatorHost() : null;
+    if (kUseEmulator && kIsWeb && emulatorHost != null) {
+      prepareWebEmulators(
+        host: emulatorHost,
+        authPort: kAuthEmulatorPort,
+        firestorePort: kFirestoreEmulatorPort,
+      );
+    }
+
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
 
-    if (kUseEmulator) {
-      final host = resolveEmulatorHost();
-      await FirebaseAuth.instance.useAuthEmulator(host, kAuthEmulatorPort);
+    if (kUseEmulator && emulatorHost != null) {
+      await FirebaseAuth.instance.useAuthEmulator(
+        emulatorHost,
+        kAuthEmulatorPort,
+      );
 
       // On Flutter Web against local HTTP/1.1 Firestore Emulator, force
       // long-polling + memory cache BEFORE calling useFirestoreEmulator so
@@ -72,7 +81,7 @@ Future<void> main() async {
       }
 
       FirebaseFirestore.instance.useFirestoreEmulator(
-        host,
+        emulatorHost,
         kFirestoreEmulatorPort,
       );
     }
