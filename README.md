@@ -15,22 +15,22 @@ A full-stack **Lock Manager** application for smart padlocks built with **Fireba
   - `serial` must match `^LK[0-9]{6}$` (e.g., `LK000123`).
   - Activities validate `action`, enforce `by == request.auth.uid`, and prevent editing or deleting audit entries.
 - **Atomic Batched Writes**: locking or unlocking updates `locks/{lockId}` and inserts an audit log in `locks/{lockId}/activities/{activityId}` in a single Firestore batch.
-- **Seed Script** ([scripts/seed.mjs](scripts/seed.mjs)): idempotently seeds **5 locks** (including 2 locks under 20% battery: `14%` and `9%`), initial activity logs, and 1 test user (`test@example.com` / `password`).
+- **Seed Script** ([scripts/seed.mjs](scripts/seed.mjs)): idempotently seeds **8 smart padlocks across 6 hardware models** (including 3 padlocks under 20% battery: `14%`, `8%`, and `17%`), initial activity logs, and 1 test user (`test@example.com` / `password`). Supports `--reset` via `npm run seed:reset`.
 
 ### Web App (`web/`)
 - Built with **Park UI** (`@ark-ui/react` + **Panda CSS**) and **Lucide** icons (`lucide-react`).
 - Login page with email/password validation, friendly error mapping, and an emulator autofill helper.
-- Real-time Lock List with search by **name, serial, room, or hardware model**, status filter segments, status badges, battery indicators (**red under 20%**), and a low-battery warning banner.
-- **Auto-Pairing Radar (BLE / Matter)** & **Manual Add Lock** modal with inline validation errors and **6 smart padlock models** (`AirShackle UWB Pro`, `TapLock Bio Pro`, `CargoLock Fleet Pro`, `Helios Solar Padlock`, `Titan Boron Vault`, `LockCore Mini`) — each unlocking different padlock features while keeping battery monitoring across all models.
-- Lock Detail page with **model-adaptive padlock controls** (Auto-Relock timer, UWB proximity, Biometric Touch ID, Guest/Courier OTP PIN, NFC tap, Dual-Auth shield, Cargo shock sensor, Solar trickle boost, Tamper siren, Acoustic finder), Park UI **Toast notifications**, **action cooldowns**, and the **10 most recent activities** in real time.
+- Real-time Lock List with search by **name, serial, site zone, or hardware model**, status filter segments, status badges, battery indicators (**red under 20%**), action cooldowns, Park UI toast notifications, and a low-battery warning banner.
+- **Factory-New Auto-Pairing Radar (BLE / Matter)** & **Manual Add Lock** modal with inline validation errors and **6 smart padlock models** (`AirShackle UWB Pro`, `TapLock Bio Pro`, `CargoLock Fleet Pro`, `Helios Solar Padlock`, `Titan Boron Vault`, `LockCore Mini`) — pairing out-of-the-box products (`Unassigned` zone) with distinct model capabilities while keeping battery monitoring across all models.
+- Lock Detail page with **model-adaptive padlock controls** (Auto-Relock timer, UWB proximity, Biometric Touch ID, Guest/Courier OTP PIN, NFC tap, Dual-Auth shield, Cargo shock sensor, Solar trickle boost, Tamper siren, Acoustic finder), **Device Configuration & OTA Firmware Update** (rename padlock, assign site zone, 4-stage OTA firmware flash with `≥20%` battery guard, hardware self-test, battery recharge simulation, unpair confirmation), Park UI **Toast notifications**, **action cooldowns**, and the **10 most recent activities** in real time.
 - **Bonus**: real-time cross-client updates (`onSnapshot`) and persisted **Dark Mode** toggle.
 
 ### Mobile App (`mobile/`)
-- Android Material 3 / Material You **IoT Smart Home** interface using **Poppins** typography (`google_fonts`) and **Material Symbols** Android icons (`material_symbols_icons`).
-- 3-tab Smart Home Navigation (`Home` security dashboard + Lock All hero banner, `Auto-Pair` animated BLE/Matter radar scanner with cryptographic handshake, and `Scenes` one-tap automations: Away Mode, Night Guard, Rotate Guest PINs).
-- Lock Detail screen with glowing interactive circular lock dial, **model-adaptive IoT controls** (live UWB proximity distance simulator, Touch ID simulator, NFC tap simulator, Guest OTP PIN, Dual-Auth safety shield, Auto-Lock presets, Acoustic finder, Siren drill), and the **10 most recent activities**.
+- Clean Android Material 3 interface using **Poppins** typography (`google_fonts`) and **Material Symbols** Android icons (`material_symbols_icons`).
+- Docked Material 3 `NavigationBar` with 3 balanced tabs: **Padlocks** (compact responsive grid + fleet summary bar + zone/low-battery filters + quick atomic toggle), **Pair** (factory-new BLE/Matter/UWB padlock radar scanner + manual registration by model), and **Scenes** (one-tap automations: Site Lockdown, After-Hours Guard, Rotate Guest PINs).
+- Lock Detail screen with radial battery/status dial, circular cooldown progress ring, **model-adaptive padlock controls**, **Device & Firmware settings** (rename & site zone sheet, 4-stage OTA firmware update sheet with `≥20%` battery guard, hardware self-test, battery recharge simulation, unpair padlock), and the **10 most recent activities**.
 - Dedicated **Loading**, **Empty**, and **Error** (including offline / no internet + Retry) states across screens.
-- **Bonus**: real-time updates (`.snapshots()`) and **Dark Mode** toggle.
+- **Bonus**: real-time updates (`.snapshots()`), Flutter Web preview support, and **Dark Mode** toggle.
 
 ---
 
@@ -44,7 +44,7 @@ Smart-Lock/
 ├── firestore.indexes.json     # Firestore index configuration
 ├── package.json               # Root scripts & Firebase tooling
 ├── scripts/
-│   └── seed.mjs               # Seed 5 locks + test@example.com / password
+│   └── seed.mjs               # Seed / reset 8 smart padlocks + test@example.com / password
 ├── tests/
 │   └── firestore.rules.test.mjs # Automated Firestore rules unit tests
 ├── web/                       # React + Vite + TypeScript + Park UI (Panda CSS) + Lucide + Firebase JS SDK
@@ -107,7 +107,14 @@ cd mobile
 flutter run
 ```
 - **Android Emulator**: automatically connects to `10.0.2.2` for Auth (`9099`) and Firestore (`8080`).
-- **iOS Simulator / Desktop**: automatically connects to `127.0.0.1`.
+- **iOS Simulator / Desktop / Web**: automatically connects to `127.0.0.1`.
+- **Browser Preview (without Android Emulator)**:
+  ```bash
+  cd mobile
+  flutter build web --pwa-strategy=none
+  npx serve build/web -l 8085
+  ```
+  Then open `http://localhost:8085`.
 - **Physical Device on LAN**: pass your computer's local IP:
   ```bash
   flutter run --dart-define=EMULATOR_HOST=192.168.1.50
