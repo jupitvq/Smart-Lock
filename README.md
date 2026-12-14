@@ -18,6 +18,7 @@ A full-stack **Lock Manager** application for smart padlocks built with **Fireba
 - **Seed Script** ([scripts/seed.mjs](scripts/seed.mjs)): idempotently seeds **5 locks** (including 2 locks under 20% battery: `14%` and `9%`), initial activity logs, and 1 test user (`test@example.com` / `password`).
 
 ### Web App (`web/`)
+- Built with **Park UI** (`@ark-ui/react` + **Panda CSS**) and **Lucide** icons (`lucide-react`).
 - Login page with email/password validation, friendly error mapping, and an emulator autofill helper.
 - Real-time Lock List with search by **name or serial**, status badges, battery indicators (**red under 20%**), and a low-battery warning banner.
 - Lock/unlock toggle button with a loading spinner and synchronous double-click guard.
@@ -26,6 +27,7 @@ A full-stack **Lock Manager** application for smart padlocks built with **Fireba
 - **Bonus**: real-time cross-client updates (`onSnapshot`) and persisted **Dark Mode** toggle.
 
 ### Mobile App (`mobile/`)
+- Android Material 3 / Material You **Smart Home** interface using **Poppins** typography (`google_fonts`) and **Material Symbols** Android icons (`material_symbols_icons`).
 - Login screen with form validation, error states, loading state, and emulator autofill helper.
 - Real-time Lock List with a **low-battery warning banner** (`< 20%`), red low-battery indicators, search bar, and pull-to-refresh.
 - Lock Detail screen with status badge, battery indicator, double-tap-protected lock/unlock button, and the **10 most recent activities**.
@@ -47,8 +49,8 @@ Smart-Lock/
 │   └── seed.mjs               # Seed 5 locks + test@example.com / password
 ├── tests/
 │   └── firestore.rules.test.mjs # Automated Firestore rules unit tests
-├── web/                       # React + Vite + TypeScript + Tailwind + Firebase JS SDK
-└── mobile/                    # Flutter + FlutterFire (Auth + Firestore)
+├── web/                       # React + Vite + TypeScript + Park UI (Panda CSS) + Lucide + Firebase JS SDK
+└── mobile/                    # Flutter + FlutterFire + Poppins + Material Symbols (Android Smart Home UI)
 ```
 
 ---

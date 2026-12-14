@@ -1,31 +1,42 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link as RouterLink, useParams } from 'react-router-dom';
 import {
   Activity,
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
   Clock,
-  Loader2,
   Lock,
   LockOpen,
   User,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { Box, Center, Flex, Grid, HStack, Stack } from 'styled-system/jsx';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Code,
+  Heading,
+  Icon,
+  Spinner,
+  Text,
+} from '@/components/ui';
+import { useAuth } from '@/context/AuthContext';
 import {
   subscribeToLock,
   subscribeToLockActivities,
   toggleLockStatus,
-} from '../services/lockService';
+} from '@/services/lockService';
 import {
   formatRelativeTime,
   formatTimestamp,
   isLowBattery,
-} from '../lib/validation';
-import { StatusBadge } from '../components/StatusBadge';
-import { BatteryIndicator } from '../components/BatteryIndicator';
-import { LockToggleButton } from '../components/LockToggleButton';
-import type { LockActivity, SmartLock } from '../types/lock';
+} from '@/lib/validation';
+import { StatusBadge } from '@/components/StatusBadge';
+import { BatteryIndicator } from '@/components/BatteryIndicator';
+import { LockToggleButton } from '@/components/LockToggleButton';
+import type { LockActivity, SmartLock } from '@/types/lock';
 
 const RECENT_ACTIVITY_LIMIT = 10;
 
@@ -102,191 +113,283 @@ export function LockDetailPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <Link
-        to="/"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        <span>Back to all locks</span>
-      </Link>
+    <Stack gap="6">
+      <Box>
+        <Button variant="plain" size="sm" colorPalette="gray" asChild px="0">
+          <RouterLink to="/">
+            <Icon size="sm">
+              <ArrowLeft />
+            </Icon>
+            Back to all locks
+          </RouterLink>
+        </Button>
+      </Box>
 
       {lockLoading ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white py-16 text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-          <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
-          <p className="mt-3 text-sm font-medium">Loading lock details...</p>
-        </div>
+        <Card.Root variant="outline">
+          <Card.Body py="16">
+            <Center>
+              <Stack align="center" gap="3">
+                <Spinner size="lg" colorPalette="indigo" />
+                <Text fontSize="sm" fontWeight="medium" color="fg.muted">
+                  Loading lock details...
+                </Text>
+              </Stack>
+            </Center>
+          </Card.Body>
+        </Card.Root>
       ) : lockError ? (
-        <div
-          role="alert"
-          className="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200"
-        >
-          <div className="flex items-center gap-2 font-semibold">
-            <AlertCircle className="h-5 w-5" />
-            <span>Failed to load lock</span>
-          </div>
-          <p className="mt-1 text-sm">{lockError}</p>
-        </div>
+        <Alert.Root status="error" variant="surface" size="lg">
+          <Alert.Indicator>
+            <AlertCircle />
+          </Alert.Indicator>
+          <Alert.Content>
+            <Alert.Title>Failed to load lock</Alert.Title>
+            <Alert.Description>{lockError}</Alert.Description>
+          </Alert.Content>
+        </Alert.Root>
       ) : !lock ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center dark:border-slate-800 dark:bg-slate-900">
-          <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-            Lock not found
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            This smart lock may have been removed or the ID is invalid.
-          </p>
-        </div>
+        <Card.Root variant="outline">
+          <Card.Body py="12">
+            <Center>
+              <Stack align="center" gap="2" textAlign="center">
+                <Heading as="h1" textStyle="lg">
+                  Lock not found
+                </Heading>
+                <Text fontSize="sm" color="fg.muted">
+                  This smart lock may have been removed or the ID is invalid.
+                </Text>
+              </Stack>
+            </Center>
+          </Card.Body>
+        </Card.Root>
       ) : (
         <>
           {/* Lock overview card */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-3">
-                  <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                    {lock.name}
-                  </h1>
-                  <StatusBadge status={lock.status} size="md" />
-                </div>
-                <p className="font-mono text-sm text-slate-500 dark:text-slate-400">
-                  Serial: {lock.serial}
-                </p>
-                <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                  <Clock className="h-3.5 w-3.5" />
-                  <span>
-                    Last updated {formatTimestamp(lock.updatedAt)} (
-                    {formatRelativeTime(lock.updatedAt)})
-                  </span>
-                </div>
-              </div>
-
-              <div className="w-full sm:w-44">
-                <LockToggleButton
-                  status={lock.status}
-                  loading={toggling}
-                  onToggle={handleToggle}
-                  fullWidth
-                />
-              </div>
-            </div>
-
-            {actionError && (
-              <div
-                role="alert"
-                className="mt-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+          <Card.Root variant="outline">
+            <Card.Body p="6" gap="6">
+              <Flex
+                direction={{ base: 'column', sm: 'row' }}
+                align={{ base: 'stretch', sm: 'flex-start' }}
+                justify="space-between"
+                gap="5"
               >
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                <span>{actionError}</span>
-              </div>
-            )}
+                <Stack gap="2.5">
+                  <HStack gap="3" flexWrap="wrap">
+                    <Heading as="h1" textStyle="2xl">
+                      {lock.name}
+                    </Heading>
+                    <StatusBadge status={lock.status} size="md" />
+                  </HStack>
 
-            <div className="mt-6 grid grid-cols-1 gap-4 border-t border-slate-100 pt-5 sm:grid-cols-2 dark:border-slate-800">
-              <div>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  Battery Health
-                </p>
-                <BatteryIndicator battery={lock.battery} />
-              </div>
+                  <HStack gap="2">
+                    <Text fontSize="sm" color="fg.muted">
+                      Serial:
+                    </Text>
+                    <Code size="sm" variant="subtle">
+                      {lock.serial}
+                    </Code>
+                  </HStack>
 
-              {isLowBattery(lock.battery) && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
-                  <div>
-                    <p className="font-semibold">Low battery warning</p>
-                    <p className="text-xs text-red-700 dark:text-red-300">
-                      Battery is below 20%. Schedule a battery replacement soon.
-                    </p>
-                  </div>
-                </div>
+                  <HStack gap="1.5" color="fg.muted">
+                    <Icon size="xs">
+                      <Clock />
+                    </Icon>
+                    <Text fontSize="xs" color="fg.muted">
+                      Last updated {formatTimestamp(lock.updatedAt)} (
+                      {formatRelativeTime(lock.updatedAt)})
+                    </Text>
+                  </HStack>
+                </Stack>
+
+                <Box w={{ base: 'full', sm: '44' }}>
+                  <LockToggleButton
+                    status={lock.status}
+                    loading={toggling}
+                    onToggle={handleToggle}
+                    fullWidth
+                  />
+                </Box>
+              </Flex>
+
+              {actionError && (
+                <Alert.Root status="error" variant="surface">
+                  <Alert.Indicator>
+                    <AlertCircle />
+                  </Alert.Indicator>
+                  <Alert.Content>
+                    <Alert.Description>{actionError}</Alert.Description>
+                  </Alert.Content>
+                </Alert.Root>
               )}
-            </div>
-          </section>
+
+              <Grid
+                columns={{ base: 1, sm: 2 }}
+                gap="4"
+                pt="5"
+                borderTopWidth="1px"
+                borderColor="border"
+              >
+                <Stack gap="2">
+                  <Text
+                    fontSize="xs"
+                    fontWeight="semibold"
+                    textTransform="uppercase"
+                    letterSpacing="wider"
+                    color="fg.muted"
+                  >
+                    Battery Health
+                  </Text>
+                  <BatteryIndicator battery={lock.battery} />
+                </Stack>
+
+                {isLowBattery(lock.battery) && (
+                  <Alert.Root status="error" variant="surface">
+                    <Alert.Indicator>
+                      <AlertTriangle />
+                    </Alert.Indicator>
+                    <Alert.Content>
+                      <Alert.Title>Low battery warning</Alert.Title>
+                      <Alert.Description>
+                        Battery is below 20%. Schedule a battery replacement soon.
+                      </Alert.Description>
+                    </Alert.Content>
+                  </Alert.Root>
+                )}
+              </Grid>
+            </Card.Body>
+          </Card.Root>
 
           {/* 10 Most Recent Activities */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            <div className="mb-4 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Activity className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
-                <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                  Recent Activity
-                </h2>
-              </div>
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Latest {RECENT_ACTIVITY_LIMIT} events
-              </span>
-            </div>
+          <Card.Root variant="outline">
+            <Card.Header pb="4">
+              <Flex align="center" justify="space-between" gap="3">
+                <HStack gap="2.5">
+                  <Icon size="md" color="indigo.11">
+                    <Activity />
+                  </Icon>
+                  <Card.Title>Recent Activity</Card.Title>
+                </HStack>
+                <Badge variant="subtle" size="sm" colorPalette="gray">
+                  Latest {RECENT_ACTIVITY_LIMIT} events
+                </Badge>
+              </Flex>
+            </Card.Header>
 
-            {activitiesLoading ? (
-              <div className="flex items-center justify-center py-10 text-slate-500 dark:text-slate-400">
-                <Loader2 className="h-5 w-5 animate-spin text-indigo-600" />
-                <span className="ml-2 text-sm">Loading activity log...</span>
-              </div>
-            ) : activitiesError ? (
-              <div
-                role="alert"
-                className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
-              >
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                <span>{activitiesError}</span>
-              </div>
-            ) : activities.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                No activity recorded yet. Lock or unlock this padlock to see events here.
-              </div>
-            ) : (
-              <ol className="divide-y divide-slate-100 dark:divide-slate-800">
-                {activities.map((item) => {
-                  const isLockedAction = item.action === 'locked';
-                  const isCurrentUser = user?.uid === item.by;
-                  return (
-                    <li
-                      key={item.id}
-                      className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                            isLockedAction
-                              ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300'
-                              : 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300'
-                          }`}
+            <Card.Body pt="0">
+              {activitiesLoading ? (
+                <Center py="10">
+                  <HStack gap="2.5">
+                    <Spinner size="sm" colorPalette="indigo" />
+                    <Text fontSize="sm" color="fg.muted">
+                      Loading activity log...
+                    </Text>
+                  </HStack>
+                </Center>
+              ) : activitiesError ? (
+                <Alert.Root status="error" variant="surface">
+                  <Alert.Indicator>
+                    <AlertCircle />
+                  </Alert.Indicator>
+                  <Alert.Content>
+                    <Alert.Description>{activitiesError}</Alert.Description>
+                  </Alert.Content>
+                </Alert.Root>
+              ) : activities.length === 0 ? (
+                <Center
+                  py="10"
+                  borderRadius="l2"
+                  borderWidth="1px"
+                  borderStyle="dashed"
+                  borderColor="border"
+                >
+                  <Text fontSize="sm" color="fg.muted">
+                    No activity recorded yet. Lock or unlock this padlock to see
+                    events here.
+                  </Text>
+                </Center>
+              ) : (
+                <Stack gap="0" divideY="1px" divideColor="border">
+                  {activities.map((item) => {
+                    const isLockedAction = item.action === 'locked';
+                    const isCurrentUser = user?.uid === item.by;
+                    return (
+                      <Flex
+                        key={item.id}
+                        direction={{ base: 'column', sm: 'row' }}
+                        align={{ base: 'flex-start', sm: 'center' }}
+                        justify="space-between"
+                        gap="2"
+                        py="3.5"
+                      >
+                        <HStack gap="3">
+                          <Flex
+                            h="9"
+                            w="9"
+                            flexShrink="0"
+                            align="center"
+                            justify="center"
+                            borderRadius="full"
+                            bg={
+                              isLockedAction
+                                ? 'green.subtle.bg'
+                                : 'amber.subtle.bg'
+                            }
+                            color={isLockedAction ? 'green.11' : 'amber.11'}
+                          >
+                            <Icon size="sm">
+                              {isLockedAction ? <Lock /> : <LockOpen />}
+                            </Icon>
+                          </Flex>
+                          <Stack gap="0.5">
+                            <Text
+                              fontSize="sm"
+                              fontWeight="semibold"
+                              textTransform="capitalize"
+                            >
+                              Padlock {item.action}
+                            </Text>
+                            <HStack gap="1.5" flexWrap="wrap">
+                              <Icon size="xs" color="fg.subtle">
+                                <User />
+                              </Icon>
+                              <Code size="sm" variant="plain">
+                                {item.by}
+                              </Code>
+                              {isCurrentUser && (
+                                <Badge
+                                  variant="subtle"
+                                  size="sm"
+                                  colorPalette="indigo"
+                                >
+                                  You
+                                </Badge>
+                              )}
+                            </HStack>
+                          </Stack>
+                        </HStack>
+
+                        <Stack
+                          gap="0.5"
+                          pl={{ base: '12', sm: '0' }}
+                          textAlign={{ base: 'left', sm: 'right' }}
                         >
-                          {isLockedAction ? (
-                            <Lock className="h-4 w-4" />
-                          ) : (
-                            <LockOpen className="h-4 w-4" />
-                          )}
-                        </div>
-                        <div>
-                          <p className="text-sm font-semibold capitalize text-slate-900 dark:text-slate-100">
-                            Padlock {item.action}
-                          </p>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                            <User className="h-3 w-3" />
-                            <span className="font-mono">{item.by}</span>
-                            {isCurrentUser && (
-                              <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
-                                You
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="pl-12 text-xs text-slate-500 sm:pl-0 sm:text-right dark:text-slate-400">
-                        <p className="font-medium text-slate-700 dark:text-slate-300">
-                          {formatTimestamp(item.createdAt)}
-                        </p>
-                        <p>{formatRelativeTime(item.createdAt)}</p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </section>
+                          <Text fontSize="xs" fontWeight="medium">
+                            {formatTimestamp(item.createdAt)}
+                          </Text>
+                          <Text fontSize="xs" color="fg.muted">
+                            {formatRelativeTime(item.createdAt)}
+                          </Text>
+                        </Stack>
+                      </Flex>
+                    );
+                  })}
+                </Stack>
+              )}
+            </Card.Body>
+          </Card.Root>
         </>
       )}
-    </div>
+    </Stack>
   );
 }

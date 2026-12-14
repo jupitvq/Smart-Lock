@@ -1,10 +1,1 @@
-@import "tailwindcss";
-
-@custom-variant dark (&:where(.dark, .dark *));
-
-@layer base {
-  button:not(:disabled),
-  a[href] {
-    cursor: pointer;
-  }
-}
+@layer reset, base, tokens, recipes, utilities;

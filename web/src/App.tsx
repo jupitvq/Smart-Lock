@@ -1,21 +1,22 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
-import { AuthProvider, useAuth } from './context/AuthContext';
-import { ThemeProvider } from './context/ThemeContext';
-import { Layout } from './components/Layout';
-import { LoginPage } from './pages/LoginPage';
-import { LockListPage } from './pages/LockListPage';
-import { LockDetailPage } from './pages/LockDetailPage';
 import type { ReactNode } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Center } from 'styled-system/jsx';
+import { Spinner } from '@/components/ui';
+import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { ThemeProvider } from '@/context/ThemeContext';
+import { Layout } from '@/components/Layout';
+import { LoginPage } from '@/pages/LoginPage';
+import { LockListPage } from '@/pages/LockListPage';
+import { LockDetailPage } from '@/pages/LockDetailPage';
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
-        <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
-      </div>
+      <Center minH="100vh" bg="gray.2">
+        <Spinner size="lg" colorPalette="indigo" />
+      </Center>
     );
   }
 

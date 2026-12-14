@@ -4,11 +4,13 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "prepare": "panda codegen",
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "panda codegen && tsc -b && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@ark-ui/react": "^5.40.3",
     "firebase": "^11.6.1",
     "lucide-react": "^0.503.0",
     "react": "^19.1.0",
@@ -16,12 +18,16 @@
     "react-router-dom": "^7.5.1"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.1.4",
+    "@pandacss/dev": "^2.7.0",
+    "@pandacss/preset-base": "^2.7.0",
+    "@pandacss/preset-panda": "^2.7.0",
+    "@pandacss/vite": "^2.7.0",
+    "@park-ui/cli": "^1.0.1",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
     "@vitejs/plugin-react": "^4.4.1",
-    "tailwindcss": "^4.1.4",
     "typescript": "~5.8.3",
-    "vite": "^6.3.2"
+    "vite": "^6.3.2",
+    "vite-tsconfig-paths": "^5.1.4"
   }
 }
