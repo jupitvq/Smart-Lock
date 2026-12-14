@@ -8,6 +8,7 @@ import { Layout } from '@/components/Layout';
 import { LoginPage } from '@/pages/LoginPage';
 import { LockListPage } from '@/pages/LockListPage';
 import { LockDetailPage } from '@/pages/LockDetailPage';
+import { AutomationsPage } from '@/pages/AutomationsPage';
 import { AlertsPage } from '@/pages/AlertsPage';
 import { AccountSettingsPage } from '@/pages/AccountSettingsPage';
 
@@ -49,6 +50,14 @@ export function App() {
               element={
                 <ProtectedRoute>
                   <LockDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/automations"
+              element={
+                <ProtectedRoute>
+                  <AutomationsPage />
                 </ProtectedRoute>
               }
             />

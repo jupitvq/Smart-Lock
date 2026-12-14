@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import {
-  Activity,
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
@@ -11,8 +10,6 @@ import {
   Cpu,
   Fingerprint,
   KeyRound,
-  Lock,
-  LockOpen,
   MapPin,
   Nfc,
   PackageCheck,
@@ -22,7 +19,6 @@ import {
   Signal,
   Sun,
   Timer,
-  User,
   Volume2,
   WifiOff,
 } from 'lucide-react';
@@ -65,10 +61,12 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { BatteryIndicator } from '@/components/BatteryIndicator';
 import { LockToggleButton } from '@/components/LockToggleButton';
 import { LockHealthAndShareCards } from '@/components/LockHealthAndShareCards';
+import { LockAutomationsCard } from '@/components/LockAutomationsCard';
 import { LockSettingsCard } from '@/components/LockSettingsCard';
+import { RecentActivityCard } from '@/components/RecentActivityCard';
 import type { LockActivity, LockFeatures, SmartLock } from '@/types/lock';
 
-const RECENT_ACTIVITY_LIMIT = 10;
+const RECENT_ACTIVITY_LIMIT = 50;
 
 export function LockDetailPage() {
   const { lockId } = useParams<{ lockId: string }>();
@@ -153,7 +151,23 @@ export function LockDetailPage() {
     setToggling(true);
     setActionError(null);
     try {
-      const nextStatus = await toggleLockStatus(lock.id, lock.status, user.uid);
+      const inferredMethod = sourceLabel?.toLowerCase().includes('touch id')
+        ? 'biometric'
+        : sourceLabel?.toLowerCase().includes('uwb')
+          ? 'uwb'
+          : sourceLabel?.toLowerCase().includes('nfc')
+            ? 'nfc'
+            : sourceLabel?.toLowerCase().includes('pin')
+              ? 'pin'
+              : 'manual';
+      const nextStatus = await toggleLockStatus(lock.id, lock.status, user.uid, {
+        method: inferredMethod,
+        source: inferredMethod === 'manual' ? 'web' : 'padlock',
+        actorName: user.displayName || user.email || 'Operator',
+        note: sourceLabel || 'Manual toggle from Web Console',
+        batteryAtTime: lock.battery,
+        signalAtTime: lock.signalStrength,
+      });
       startCooldown('actuator', 4);
       toaster.create({
         type: 'success',
@@ -1141,137 +1155,21 @@ export function LockDetailPage() {
           {/* HARDWARE COMPONENT HEALTH & SHARED ACCESS */}
           <LockHealthAndShareCards lock={lock} />
 
+          {/* SCHEDULES & IF-THEN AUTOMATIONS */}
+          <LockAutomationsCard lock={lock} />
+
           {/* DEVICE CONFIGURATION, OTA FIRMWARE & MAINTENANCE */}
           <LockSettingsCard lock={lock} onDeleted={() => navigate('/')} />
 
-          {/* 10 Most Recent Activities */}
-          <Card.Root variant="outline">
-            <Card.Header pb="4">
-              <Flex align="center" justify="space-between" gap="3">
-                <HStack gap="2.5">
-                  <Icon size="md" color="indigo.11">
-                    <Activity />
-                  </Icon>
-                  <Card.Title>Recent Activity</Card.Title>
-                </HStack>
-                <Badge variant="subtle" size="sm" colorPalette="gray">
-                  Latest {RECENT_ACTIVITY_LIMIT} events
-                </Badge>
-              </Flex>
-            </Card.Header>
-
-            <Card.Body pt="0">
-              {activitiesLoading ? (
-                <Center py="10">
-                  <HStack gap="2.5">
-                    <Spinner size="sm" colorPalette="indigo" />
-                    <Text fontSize="sm" color="fg.muted">
-                      Loading activity log...
-                    </Text>
-                  </HStack>
-                </Center>
-              ) : activitiesError ? (
-                <Alert.Root status="error" variant="surface">
-                  <Alert.Indicator>
-                    <AlertCircle />
-                  </Alert.Indicator>
-                  <Alert.Content>
-                    <Alert.Description>{activitiesError}</Alert.Description>
-                  </Alert.Content>
-                </Alert.Root>
-              ) : activities.length === 0 ? (
-                <Center
-                  py="10"
-                  borderRadius="l2"
-                  borderWidth="1px"
-                  borderStyle="dashed"
-                  borderColor="border"
-                >
-                  <Text fontSize="sm" color="fg.muted">
-                    No activity recorded yet. Lock or unlock this padlock to see
-                    events here.
-                  </Text>
-                </Center>
-              ) : (
-                <Stack gap="0" divideY="1px" divideColor="border">
-                  {activities.map((item) => {
-                    const isLockedAction = item.action === 'locked';
-                    const isCurrentUser = user?.uid === item.by;
-                    return (
-                      <Flex
-                        key={item.id}
-                        direction={{ base: 'column', sm: 'row' }}
-                        align={{ base: 'flex-start', sm: 'center' }}
-                        justify="space-between"
-                        gap="2"
-                        py="3.5"
-                      >
-                        <HStack gap="3">
-                          <Flex
-                            h="9"
-                            w="9"
-                            flexShrink="0"
-                            align="center"
-                            justify="center"
-                            borderRadius="full"
-                            bg={
-                              isLockedAction
-                                ? 'green.subtle.bg'
-                                : 'amber.subtle.bg'
-                            }
-                            color={isLockedAction ? 'green.11' : 'amber.11'}
-                          >
-                            <Icon size="sm">
-                              {isLockedAction ? <Lock /> : <LockOpen />}
-                            </Icon>
-                          </Flex>
-                          <Stack gap="0.5">
-                            <Text
-                              fontSize="sm"
-                              fontWeight="semibold"
-                              textTransform="capitalize"
-                            >
-                              Padlock {item.action}
-                            </Text>
-                            <HStack gap="1.5" flexWrap="wrap">
-                              <Icon size="xs" color="fg.subtle">
-                                <User />
-                              </Icon>
-                              <Code size="sm" variant="plain">
-                                {item.by}
-                              </Code>
-                              {isCurrentUser && (
-                                <Badge
-                                  variant="subtle"
-                                  size="sm"
-                                  colorPalette="indigo"
-                                >
-                                  You
-                                </Badge>
-                              )}
-                            </HStack>
-                          </Stack>
-                        </HStack>
-
-                        <Stack
-                          gap="0.5"
-                          pl={{ base: '12', sm: '0' }}
-                          textAlign={{ base: 'left', sm: 'right' }}
-                        >
-                          <Text fontSize="xs" fontWeight="medium">
-                            {formatTimestamp(item.createdAt)}
-                          </Text>
-                          <Text fontSize="xs" color="fg.muted">
-                            {formatRelativeTime(item.createdAt)}
-                          </Text>
-                        </Stack>
-                      </Flex>
-                    );
-                  })}
-                </Stack>
-              )}
-            </Card.Body>
-          </Card.Root>
+          {/* COMPREHENSIVE RECENT ACTIVITY & AUDIT LOG */}
+          <RecentActivityCard
+            lockName={lock.name}
+            lockSerial={lock.serial}
+            activities={activities}
+            loading={activitiesLoading}
+            error={activitiesError}
+            currentUserId={user?.uid}
+          />
         </>
       )}
     </Stack>

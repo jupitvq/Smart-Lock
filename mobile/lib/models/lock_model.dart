@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'automation_model.dart';
+
 const int kLowBatteryThreshold = 20;
 
 enum LockStatus {
@@ -453,6 +455,7 @@ class SmartLock {
     this.tamperAlert = false,
     this.tamperReason,
     this.sharedUsers = const <SharedAccessEntry>[],
+    this.automations = const <LockAutomationRule>[],
     this.guestPin,
     this.features = const LockFeatures(),
   });
@@ -472,6 +475,7 @@ class SmartLock {
   final bool tamperAlert;
   final String? tamperReason;
   final List<SharedAccessEntry> sharedUsers;
+  final List<LockAutomationRule> automations;
   final String? guestPin;
   final LockFeatures features;
 
@@ -504,6 +508,15 @@ class SmartLock {
             .toList()
         : <SharedAccessEntry>[];
 
+    final rawAutos = data['automations'];
+    final automationsList = rawAutos is List
+        ? rawAutos
+            .whereType<Map>()
+            .map((m) =>
+                LockAutomationRule.fromMap(Map<String, dynamic>.from(m)))
+            .toList()
+        : <LockAutomationRule>[];
+
     return SmartLock(
       id: doc.id,
       name: (data['name'] as String?) ?? 'Unnamed Padlock',
@@ -521,6 +534,7 @@ class SmartLock {
       tamperAlert: (data['tamperAlert'] as bool?) ?? false,
       tamperReason: data['tamperReason'] as String?,
       sharedUsers: sharedList,
+      automations: automationsList,
       guestPin: data['guestPin'] as String?,
       features: LockFeatures.fromMap(rawFeatures, model.defaultFeatures),
       updatedAt: rawTimestamp is Timestamp ? rawTimestamp.toDate() : null,

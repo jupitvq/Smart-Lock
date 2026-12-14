@@ -157,7 +157,14 @@ export function LockListPage() {
     setActionError(null);
 
     try {
-      const nextStatus = await toggleLockStatus(lock.id, lock.status, user.uid);
+      const nextStatus = await toggleLockStatus(lock.id, lock.status, user.uid, {
+        method: 'manual',
+        source: 'web',
+        actorName: user.displayName || user.email || 'Operator',
+        note: 'Quick toggle from Web Padlock List',
+        batteryAtTime: lock.battery,
+        signalAtTime: lock.signalStrength,
+      });
       startCooldown(lock.id, 4);
       toaster.create({
         type: 'success',

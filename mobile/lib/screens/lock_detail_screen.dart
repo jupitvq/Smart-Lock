@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,8 +10,10 @@ import '../models/lock_model.dart';
 import '../services/auth_service.dart';
 import '../services/lock_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/automations_section.dart';
 import '../widgets/device_config_section.dart';
 import '../widgets/hardware_and_share_section.dart';
+import '../widgets/recent_activity_section.dart';
 import '../widgets/state_views.dart';
 
 class LockDetailScreen extends StatefulWidget {
@@ -34,7 +35,7 @@ class LockDetailScreen extends StatefulWidget {
 }
 
 class _LockDetailScreenState extends State<LockDetailScreen> {
-  static const int _recentLimit = 10;
+  static const int _recentLimit = 50;
 
   late Stream<SmartLock?> _lockStream;
   late Stream<List<LockActivity>> _activitiesStream;
@@ -197,10 +198,31 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
 
     setState(() => _isToggling = true);
     try {
+      final lowerSrc = (sourceLabel ?? '').toLowerCase();
+      final method = lowerSrc.contains('biometric') || lowerSrc.contains('touch')
+          ? ActivityMethod.biometric
+          : lowerSrc.contains('uwb')
+              ? ActivityMethod.uwb
+              : lowerSrc.contains('nfc')
+                  ? ActivityMethod.nfc
+                  : lowerSrc.contains('pin')
+                      ? ActivityMethod.pin
+                      : ActivityMethod.manual;
+      final actor = user.displayName?.trim().isNotEmpty == true
+          ? user.displayName!.trim()
+          : (user.email ?? 'Operator');
       final next = await widget.lockService.toggleLockStatus(
         lockId: lock.id,
         currentStatus: lock.status,
         userId: user.uid,
+        method: method,
+        source: method == ActivityMethod.manual
+            ? ActivitySource.mobile
+            : ActivitySource.padlock,
+        actorName: actor,
+        note: sourceLabel ?? 'Manual toggle from Mobile App',
+        batteryAtTime: lock.battery,
+        signalAtTime: lock.signalStrength,
       );
       _startActuatorCooldown(_cooldownDurationSec);
       _toast(
@@ -1495,7 +1517,16 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
 
               const SizedBox(height: 18),
 
-              // 6. DEVICE CONFIGURATION, OTA FIRMWARE & MAINTENANCE
+              // 6. SCHEDULES & IF-THEN AUTOMATIONS
+              PadlockAutomationsSection(
+                lock: lock,
+                lockService: widget.lockService,
+                userId: widget.authService.currentUser?.uid,
+              ),
+
+              const SizedBox(height: 18),
+
+              // 7. DEVICE CONFIGURATION, OTA FIRMWARE & MAINTENANCE
               DeviceConfigSection(
                 lock: lock,
                 lockService: widget.lockService,
@@ -1506,181 +1537,11 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
 
               const SizedBox(height: 18),
 
-              // 6. RECENT ACTIVITY TIMELINE (Latest 10)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Symbols.history_rounded,
-                            size: 20, color: dialAccent),
-                        const SizedBox(width: 8),
-                        Text('Recent Activity', style: textTheme.titleMedium),
-                      ],
-                    ),
-                    Text(
-                      'Latest $_recentLimit',
-                      style: textTheme.labelMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-
-              StreamBuilder<List<LockActivity>>(
-                stream: _activitiesStream,
-                builder: (context, actSnapshot) {
-                  if (actSnapshot.hasError) {
-                    final err = actSnapshot.error!;
-                    return Card(
-                      child: ErrorStateView(
-                        title: 'Could not load activity',
-                        message: describeFirestoreError(err),
-                        isNetworkError: isLikelyNetworkError(err),
-                        onRetry: _retry,
-                      ),
-                    );
-                  }
-
-                  if (actSnapshot.connectionState == ConnectionState.waiting &&
-                      !actSnapshot.hasData) {
-                    return const Card(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(vertical: 28),
-                        child: LoadingStateView(
-                          message: 'Loading recent activity...',
-                        ),
-                      ),
-                    );
-                  }
-
-                  final activities = actSnapshot.data ?? <LockActivity>[];
-                  if (activities.isEmpty) {
-                    return const Card(
-                      child: EmptyStateView(
-                        icon: Symbols.history_rounded,
-                        title: 'No activity yet',
-                        subtitle:
-                            'Tap the lock button above to lock or unlock this padlock.',
-                      ),
-                    );
-                  }
-
-                  final currentUid = widget.authService.currentUser?.uid;
-
-                  return Card(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      itemCount: activities.length,
-                      separatorBuilder: (_, _) => Divider(
-                        height: 1,
-                        indent: 68,
-                        endIndent: 16,
-                        color:
-                            colorScheme.outlineVariant.withValues(alpha: 0.35),
-                      ),
-                      itemBuilder: (context, index) {
-                        final item = activities[index];
-                        final isLockedAction = item.action == LockStatus.locked;
-                        final isYou = currentUid == item.by;
-                        final timeLabel = item.createdAt != null
-                            ? DateFormat.MMMd().add_jm().format(item.createdAt!)
-                            : 'Just now';
-
-                        final nodeBg = isLockedAction
-                            ? (isDark
-                                ? SmartHomeColors.lockedDarkBg
-                                : SmartHomeColors.lockedLightBg)
-                            : (isDark
-                                ? SmartHomeColors.unlockedDarkBg
-                                : SmartHomeColors.unlockedLightBg);
-                        final nodeFg = isLockedAction
-                            ? (isDark
-                                ? SmartHomeColors.lockedDarkFg
-                                : SmartHomeColors.lockedLightFg)
-                            : (isDark
-                                ? SmartHomeColors.unlockedDarkFg
-                                : SmartHomeColors.unlockedLightFg);
-
-                        return ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ),
-                          leading: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: nodeBg,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Icon(
-                              isLockedAction
-                                  ? Symbols.lock_rounded
-                                  : Symbols.lock_open_right_rounded,
-                              size: 20,
-                              fill: isLockedAction ? 1 : 0,
-                              color: nodeFg,
-                            ),
-                          ),
-                          title: Text(
-                            isLockedAction
-                                ? 'Padlock locked'
-                                : 'Padlock unlocked',
-                            style: textTheme.titleSmall?.copyWith(fontSize: 14),
-                          ),
-                          subtitle: Row(
-                            children: [
-                              if (isYou)
-                                Container(
-                                  margin: const EdgeInsets.only(right: 6),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: colorScheme.primaryContainer,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    'You',
-                                    style: textTheme.labelSmall?.copyWith(
-                                      fontSize: 10,
-                                      color: colorScheme.onPrimaryContainer,
-                                    ),
-                                  ),
-                                ),
-                              Expanded(
-                                child: Text(
-                                  item.by,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: textTheme.bodySmall?.copyWith(
-                                    color: colorScheme.onSurfaceVariant,
-                                    fontSize: 11.5,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          trailing: Text(
-                            timeLabel,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                              fontSize: 11.5,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  );
-                },
+              // 8. COMPREHENSIVE RECENT ACTIVITY & AUDIT LOG (With Sorting & Filters)
+              RecentActivitySection(
+                activitiesStream: _activitiesStream,
+                currentUid: widget.authService.currentUser?.uid,
+                onRetry: _retry,
               ),
             ],
           );

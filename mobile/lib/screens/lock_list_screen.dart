@@ -92,10 +92,17 @@ class _LockListScreenState extends State<LockListScreen> {
 
     setState(() => _togglingIds.add(lock.id));
     try {
+      final actor = user.displayName?.trim().isNotEmpty == true
+          ? user.displayName!.trim()
+          : (user.email ?? 'Operator');
       final next = await widget.lockService.toggleLockStatus(
         lockId: lock.id,
         currentStatus: lock.status,
         userId: user.uid,
+        actorName: actor,
+        note: 'Quick toggle from Mobile Padlock List',
+        batteryAtTime: lock.battery,
+        signalAtTime: lock.signalStrength,
       );
       _startCooldown(lock.id, seconds: 4);
       if (mounted) {

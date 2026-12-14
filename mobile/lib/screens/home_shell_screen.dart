@@ -151,7 +151,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                                   0 => 'Padlocks',
                                   1 => 'Notifications',
                                   2 => 'Pair Device',
-                                  _ => 'Scenes',
+                                  _ => 'Automations',
                                 },
                                 style: textTheme.titleMedium?.copyWith(
                                   fontSize: 15.5,
@@ -290,9 +290,12 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                           label: 'Pair',
                         ),
                         const NavigationDestination(
-                          icon: Icon(Symbols.tune_rounded),
-                          selectedIcon: Icon(Symbols.tune_rounded, fill: 1),
-                          label: 'Scenes',
+                          icon: Icon(Symbols.auto_mode_rounded),
+                          selectedIcon: Icon(
+                            Symbols.auto_mode_rounded,
+                            fill: 1,
+                          ),
+                          label: 'Automations',
                         ),
                       ],
                     ),

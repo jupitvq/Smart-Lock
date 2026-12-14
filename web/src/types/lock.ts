@@ -34,6 +34,56 @@ export interface SharedAccessEntry {
   grantedAt: string;
 }
 
+export type ActivityMethod =
+  | 'manual'
+  | 'schedule'
+  | 'automation'
+  | 'uwb'
+  | 'biometric'
+  | 'nfc'
+  | 'pin';
+
+export type ActivitySource = 'web' | 'mobile' | 'padlock' | 'automation';
+
+export type DayCode = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun';
+
+export type AutomationKind = 'schedule' | 'conditional';
+
+export type AutomationCondition =
+  | 'always'
+  | 'is_unlocked'
+  | 'is_locked'
+  | 'battery_low'
+  | 'wrong_pin'
+  | 'tamper_detected'
+  | 'signal_weak'
+  | 'is_offline';
+
+export type AutomationTimeMode = 'at_time' | 'time_window' | 'anytime';
+
+export type AutomationAction =
+  | 'lock'
+  | 'unlock'
+  | 'arm_tamper'
+  | 'rotate_pin'
+  | 'alert_notify';
+
+export interface LockAutomationRule {
+  id: string;
+  name: string;
+  kind: AutomationKind;
+  enabled: boolean;
+  days: DayCode[];
+  timeMode: AutomationTimeMode;
+  startTime: string; // HH:mm (24h)
+  endTime?: string; // HH:mm (24h) for time_window
+  condition: AutomationCondition;
+  action: AutomationAction;
+  lastTriggeredAt?: string;
+  triggerCount?: number;
+  createdAt: string;
+}
+
 export interface SmartLock {
   id: string;
   name: string;
@@ -49,6 +99,7 @@ export interface SmartLock {
   tamperAlert: boolean;
   tamperReason?: string;
   sharedUsers: SharedAccessEntry[];
+  automations: LockAutomationRule[];
   guestPin?: string;
   features: LockFeatures;
   updatedAt: Date | null;
@@ -59,6 +110,13 @@ export interface LockActivity {
   action: LockStatus;
   by: string;
   createdAt: Date | null;
+  method: ActivityMethod;
+  source: ActivitySource;
+  actorName?: string;
+  note?: string;
+  batteryAtTime?: number;
+  signalAtTime?: number;
+  ruleName?: string;
 }
 
 export interface LockFirestoreData {
@@ -76,6 +134,7 @@ export interface LockFirestoreData {
   tamperAlert?: boolean;
   tamperReason?: string;
   sharedUsers?: SharedAccessEntry[];
+  automations?: LockAutomationRule[];
   guestPin?: string;
   features?: LockFeatures;
   updatedAt?: Timestamp | null;
@@ -85,6 +144,13 @@ export interface ActivityFirestoreData {
   action: LockStatus;
   by: string;
   createdAt?: Timestamp | null;
+  method?: ActivityMethod;
+  source?: ActivitySource;
+  actorName?: string;
+  note?: string;
+  batteryAtTime?: number;
+  signalAtTime?: number;
+  ruleName?: string;
 }
 
 export interface NewLockInput {

@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Sun,
   UserCog,
+  Workflow,
 } from 'lucide-react';
 import { Box, Container, Flex, HStack } from 'styled-system/jsx';
 import {
@@ -74,8 +75,18 @@ export function Layout({ children }: { children: ReactNode }) {
     };
   }, [locks, prefs, readIds]);
 
+  const activeAutomationsCount = useMemo(
+    () =>
+      locks.reduce(
+        (acc, l) => acc + l.automations.filter((r) => r.enabled).length,
+        0,
+      ),
+    [locks],
+  );
+
   const isLocksRoute =
     location.pathname === '/' || location.pathname.startsWith('/locks');
+  const isAutomationsRoute = location.pathname.startsWith('/automations');
   const isAlertsRoute = location.pathname.startsWith('/alerts');
   const isAccountRoute = location.pathname.startsWith('/account');
 
@@ -151,6 +162,27 @@ export function Layout({ children }: { children: ReactNode }) {
                     <Box as="span" display={{ base: 'none', sm: 'inline' }}>
                       Padlocks
                     </Box>
+                  </RouterLink>
+                </Button>
+
+                <Button
+                  size="sm"
+                  variant={isAutomationsRoute ? 'subtle' : 'plain'}
+                  colorPalette={isAutomationsRoute ? 'indigo' : 'gray'}
+                  asChild
+                >
+                  <RouterLink to="/automations">
+                    <Icon size="xs">
+                      <Workflow />
+                    </Icon>
+                    <Box as="span" display={{ base: 'none', sm: 'inline' }}>
+                      Automations
+                    </Box>
+                    {activeAutomationsCount > 0 && (
+                      <Badge size="sm" variant="subtle" colorPalette="indigo">
+                        {activeAutomationsCount}
+                      </Badge>
+                    )}
                   </RouterLink>
                 </Button>
 

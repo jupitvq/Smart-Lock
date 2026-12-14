@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:smart_lock_mobile/models/activity_model.dart';
 import 'package:smart_lock_mobile/models/alert_model.dart';
+import 'package:smart_lock_mobile/models/automation_model.dart';
 import 'package:smart_lock_mobile/models/lock_model.dart';
 import 'package:smart_lock_mobile/widgets/battery_indicator.dart';
 import 'package:smart_lock_mobile/widgets/state_views.dart';
@@ -236,6 +238,133 @@ void main() {
       expect(controller.isRead('a1:tamper'), isTrue);
       expect(controller.isRead('a1:offline'), isTrue);
       controller.dispose();
+    });
+
+    test('sorts comprehensive LockActivity logs across all sort modes', () {
+      final t1 = DateTime(2026, 12, 14, 8, 0);
+      final t2 = DateTime(2026, 12, 14, 12, 0);
+      final t3 = DateTime(2026, 12, 14, 18, 0);
+      final items = [
+        LockActivity(
+          id: '1',
+          action: LockStatus.unlocked,
+          by: 'u1',
+          createdAt: t1,
+          method: ActivityMethod.pin,
+          source: ActivitySource.padlock,
+          actorName: 'Zara Courier',
+        ),
+        LockActivity(
+          id: '2',
+          action: LockStatus.locked,
+          by: 'u1',
+          createdAt: t3,
+          method: ActivityMethod.automation,
+          source: ActivitySource.automation,
+          actorName: 'Night Lockout Guard',
+        ),
+        LockActivity(
+          id: '3',
+          action: LockStatus.unlocked,
+          by: 'u1',
+          createdAt: t2,
+          method: ActivityMethod.manual,
+          source: ActivitySource.web,
+          actorName: 'Alex Operator',
+        ),
+      ];
+
+      expect(
+        sortActivities(items, ActivitySortOrder.newestFirst).map((e) => e.id),
+        ['2', '3', '1'],
+      );
+      expect(
+        sortActivities(items, ActivitySortOrder.oldestFirst).map((e) => e.id),
+        ['1', '3', '2'],
+      );
+      expect(
+        sortActivities(items, ActivitySortOrder.lockedFirst).first.id,
+        '2',
+      );
+      expect(
+        sortActivities(items, ActivitySortOrder.unlockedFirst).last.id,
+        '2',
+      );
+      expect(
+        sortActivities(items, ActivitySortOrder.actorAsc).map((e) => e.id),
+        ['3', '2', '1'],
+      );
+      expect(
+        sortActivities(items, ActivitySortOrder.methodAsc).first.method,
+        ActivityMethod.pin,
+      );
+    });
+
+    test('evaluates scheduled and IF-WHEN-THEN overnight automations', () {
+      final overnightRule = LockAutomationRule(
+        id: 'auto-night',
+        name: 'Night Lockout Guard',
+        kind: AutomationKind.conditional,
+        enabled: true,
+        days: kAllDays,
+        timeMode: AutomationTimeMode.timeWindow,
+        startTime: '22:00',
+        endTime: '06:00',
+        condition: AutomationCondition.isUnlocked,
+        action: AutomationAction.lock,
+        createdAt: '2026-12-14T00:00:00Z',
+      );
+
+      final restored = LockAutomationRule.fromMap(overnightRule.toMap());
+      expect(restored.id, 'auto-night');
+      expect(restored.endTime, '06:00');
+      expect(
+        describeAutomationRule(restored),
+        contains('IF Padlock is unlocked'),
+      );
+
+      const unlockedLock = SmartLock(
+        id: 'l-open',
+        name: 'Loading Bay Shutter',
+        serial: 'LK000422',
+        status: LockStatus.unlocked,
+        battery: 64,
+        updatedAt: null,
+      );
+      const lockedLock = SmartLock(
+        id: 'l-closed',
+        name: 'Warehouse Main Gate',
+        serial: 'LK000101',
+        status: LockStatus.locked,
+        battery: 92,
+        updatedAt: null,
+      );
+
+      // 23:30 is inside 22:00-06:00 overnight window
+      final lateNight = DateTime(2026, 12, 14, 23, 30);
+      final earlyMorning = DateTime(2026, 12, 15, 4, 15);
+      final midday = DateTime(2026, 12, 14, 13, 0);
+
+      expect(
+        evaluateAutomationRule(overnightRule, unlockedLock, now: lateNight)
+            .readyToTrigger,
+        isTrue,
+      );
+      expect(
+        evaluateAutomationRule(overnightRule, unlockedLock, now: earlyMorning)
+            .readyToTrigger,
+        isTrue,
+      );
+      expect(
+        evaluateAutomationRule(overnightRule, unlockedLock, now: midday)
+            .readyToTrigger,
+        isFalse,
+      );
+      expect(
+        evaluateAutomationRule(overnightRule, lockedLock, now: lateNight)
+            .readyToTrigger,
+        isFalse,
+      );
     });
   });
 

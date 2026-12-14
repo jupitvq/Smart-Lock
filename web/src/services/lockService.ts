@@ -22,7 +22,10 @@ import {
 } from '@/lib/lockModels';
 import type {
   ActivityFirestoreData,
+  ActivityMethod,
+  ActivitySource,
   LockActivity,
+  LockAutomationRule,
   LockFeatures,
   LockFirestoreData,
   LockStatus,
@@ -30,6 +33,7 @@ import type {
   SharedAccessEntry,
   SmartLock,
 } from '@/types/lock';
+import { describeAutomationRule } from '@/lib/automations';
 
 const LOCKS_COLLECTION = 'locks';
 const ACTIVITIES_SUBCOLLECTION = 'activities';
@@ -53,6 +57,7 @@ function mapLock(id: string, data: LockFirestoreData): SmartLock {
     tamperAlert: Boolean(data.tamperAlert),
     tamperReason: data.tamperReason,
     sharedUsers: Array.isArray(data.sharedUsers) ? data.sharedUsers : [],
+    automations: Array.isArray(data.automations) ? data.automations : [],
     guestPin: data.guestPin,
     features: {
       ...spec.defaultFeatures,
@@ -68,6 +73,15 @@ function mapActivity(id: string, data: ActivityFirestoreData): LockActivity {
     action: data.action,
     by: data.by,
     createdAt: data.createdAt ? data.createdAt.toDate() : null,
+    method: data.method ?? 'manual',
+    source: data.source ?? 'web',
+    actorName: data.actorName,
+    note: data.note,
+    batteryAtTime:
+      typeof data.batteryAtTime === 'number' ? data.batteryAtTime : undefined,
+    signalAtTime:
+      typeof data.signalAtTime === 'number' ? data.signalAtTime : undefined,
+    ruleName: data.ruleName,
   };
 }
 
@@ -137,6 +151,16 @@ export function subscribeToLockActivities(
   );
 }
 
+export interface ActivityMetaInput {
+  method?: ActivityMethod;
+  source?: ActivitySource;
+  actorName?: string;
+  note?: string;
+  batteryAtTime?: number;
+  signalAtTime?: number;
+  ruleName?: string;
+}
+
 /**
  * Atomically updates a padlock's status and records an audit activity entry
  * using a single Firestore batched write.
@@ -145,6 +169,7 @@ export async function toggleLockStatus(
   lockId: string,
   currentStatus: LockStatus,
   userId: string,
+  meta?: ActivityMetaInput,
 ): Promise<LockStatus> {
   const nextStatus: LockStatus =
     currentStatus === 'locked' ? 'unlocked' : 'locked';
@@ -154,19 +179,132 @@ export async function toggleLockStatus(
     collection(db, LOCKS_COLLECTION, lockId, ACTIVITIES_SUBCOLLECTION),
   );
 
+  const activityDoc: Record<string, unknown> = {
+    action: nextStatus,
+    by: userId,
+    createdAt: serverTimestamp(),
+    method: meta?.method ?? 'manual',
+    source: meta?.source ?? 'web',
+  };
+  if (meta?.actorName) activityDoc.actorName = meta.actorName;
+  if (meta?.note) activityDoc.note = meta.note;
+  if (typeof meta?.batteryAtTime === 'number') {
+    activityDoc.batteryAtTime = meta.batteryAtTime;
+  }
+  if (typeof meta?.signalAtTime === 'number') {
+    activityDoc.signalAtTime = meta.signalAtTime;
+  }
+  if (meta?.ruleName) activityDoc.ruleName = meta.ruleName;
+
   const batch = writeBatch(db);
   batch.update(lockRef, {
     status: nextStatus,
     updatedAt: serverTimestamp(),
   });
-  batch.set(activityRef, {
-    action: nextStatus,
-    by: userId,
-    createdAt: serverTimestamp(),
-  });
+  batch.set(activityRef, activityDoc);
 
   await batch.commit();
   return nextStatus;
+}
+
+/**
+ * Executes an automation rule against a padlock and persists trigger telemetry.
+ * For lock/unlock actions, uses a single atomic batched write (status + activity).
+ */
+export async function executeAutomationRule(
+  lock: SmartLock,
+  rule: LockAutomationRule,
+  userId: string,
+): Promise<{ executed: boolean; summary: string }> {
+  const nowIso = new Date().toISOString();
+  const nextAutomations = lock.automations.map((r) =>
+    r.id === rule.id
+      ? {
+          ...r,
+          lastTriggeredAt: nowIso,
+          triggerCount: (r.triggerCount ?? 0) + 1,
+        }
+      : r,
+  );
+  const lockRef = doc(db, LOCKS_COLLECTION, lock.id);
+  const ruleDescription = describeAutomationRule(rule);
+
+  if (rule.action === 'lock' || rule.action === 'unlock') {
+    if (!lock.online) {
+      return {
+        executed: false,
+        summary: `Skipped "${rule.name}" — ${lock.name} is offline.`,
+      };
+    }
+    const targetStatus: LockStatus =
+      rule.action === 'lock' ? 'locked' : 'unlocked';
+    const activityRef = doc(
+      collection(db, LOCKS_COLLECTION, lock.id, ACTIVITIES_SUBCOLLECTION),
+    );
+    const batch = writeBatch(db);
+    batch.update(lockRef, {
+      status: targetStatus,
+      automations: nextAutomations,
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(activityRef, {
+      action: targetStatus,
+      by: userId,
+      createdAt: serverTimestamp(),
+      method: rule.kind === 'schedule' ? 'schedule' : 'automation',
+      source: 'automation',
+      actorName: rule.name,
+      ruleName: rule.name,
+      note: ruleDescription,
+      batteryAtTime: lock.battery,
+      signalAtTime: lock.signalStrength,
+    });
+    await batch.commit();
+    return {
+      executed: true,
+      summary: `"${rule.name}" ${targetStatus} ${lock.name} (${ruleDescription}).`,
+    };
+  }
+
+  if (rule.action === 'arm_tamper') {
+    await updateDoc(lockRef, {
+      features: {
+        ...lock.features,
+        tamperAlarmEnabled: true,
+        autoLockEnabled: true,
+        autoLockSeconds: 15,
+      },
+      automations: nextAutomations,
+      updatedAt: serverTimestamp(),
+    });
+    return {
+      executed: true,
+      summary: `"${rule.name}" armed tamper siren & 15s auto-relock on ${lock.name}.`,
+    };
+  }
+
+  if (rule.action === 'rotate_pin') {
+    const newPin = generateGuestPin();
+    await updateDoc(lockRef, {
+      guestPin: newPin,
+      automations: nextAutomations,
+      updatedAt: serverTimestamp(),
+    });
+    return {
+      executed: true,
+      summary: `"${rule.name}" rotated temporary OTP PIN to ${newPin} on ${lock.name}.`,
+    };
+  }
+
+  // alert_notify
+  await updateDoc(lockRef, {
+    automations: nextAutomations,
+    updatedAt: serverTimestamp(),
+  });
+  return {
+    executed: true,
+    summary: `High-priority automation alert dispatched for "${lock.name}" (${rule.name}).`,
+  };
 }
 
 export async function createLock(input: NewLockInput): Promise<string> {
@@ -187,6 +325,7 @@ export async function createLock(input: NewLockInput): Promise<string> {
     failedAttempts: 0,
     tamperAlert: false,
     sharedUsers: [],
+    automations: [],
     features: {
       ...spec.defaultFeatures,
       ...(input.features ?? {}),
@@ -225,6 +364,7 @@ export interface LockConfigUpdate {
   tamperAlert?: boolean;
   tamperReason?: string;
   sharedUsers?: SharedAccessEntry[];
+  automations?: LockAutomationRule[];
 }
 
 export async function updateLockConfig(
@@ -233,7 +373,12 @@ export async function updateLockConfig(
 ): Promise<void> {
   const payload: Record<
     string,
-    string | number | boolean | SharedAccessEntry[] | FieldValue
+    | string
+    | number
+    | boolean
+    | SharedAccessEntry[]
+    | LockAutomationRule[]
+    | FieldValue
   > = {
     updatedAt: serverTimestamp(),
   };
@@ -268,6 +413,9 @@ export async function updateLockConfig(
   }
   if (patch.sharedUsers !== undefined) {
     payload.sharedUsers = patch.sharedUsers;
+  }
+  if (patch.automations !== undefined) {
+    payload.automations = patch.automations;
   }
 
   const lockRef = doc(db, LOCKS_COLLECTION, lockId);

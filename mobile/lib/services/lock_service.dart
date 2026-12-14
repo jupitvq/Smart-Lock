@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/activity_model.dart';
+import '../models/automation_model.dart';
 import '../models/lock_model.dart';
 
 class LockSnapshotData {
@@ -46,7 +47,7 @@ class LockService {
 
   Stream<List<LockActivity>> watchRecentActivities(
     String lockId, {
-    int limit = 10,
+    int limit = 50,
   }) {
     return _locksRef
         .doc(lockId)
@@ -65,21 +66,37 @@ class LockService {
     required String lockId,
     required LockStatus currentStatus,
     required String userId,
+    ActivityMethod method = ActivityMethod.manual,
+    ActivitySource source = ActivitySource.mobile,
+    String? actorName,
+    String? note,
+    int? batteryAtTime,
+    int? signalAtTime,
+    String? ruleName,
   }) async {
     final nextStatus = currentStatus.toggled;
     final lockRef = _locksRef.doc(lockId);
     final activityRef = lockRef.collection('activities').doc();
+
+    final activityPayload = <String, dynamic>{
+      'action': nextStatus.value,
+      'by': userId,
+      'createdAt': FieldValue.serverTimestamp(),
+      'method': method.value,
+      'source': source.value,
+      if (actorName != null && actorName.isNotEmpty) 'actorName': actorName,
+      if (note != null && note.isNotEmpty) 'note': note,
+      'batteryAtTime': ?batteryAtTime,
+      'signalAtTime': ?signalAtTime,
+      if (ruleName != null && ruleName.isNotEmpty) 'ruleName': ruleName,
+    };
 
     final batch = _firestore.batch();
     batch.update(lockRef, {
       'status': nextStatus.value,
       'updatedAt': FieldValue.serverTimestamp(),
     });
-    batch.set(activityRef, {
-      'action': nextStatus.value,
-      'by': userId,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+    batch.set(activityRef, activityPayload);
 
     try {
       await batch.commit().timeout(_writeTimeout);
@@ -87,6 +104,117 @@ class LockService {
     } on TimeoutException {
       throw const LockServiceException(
         'No internet connection or Firebase Emulator did not respond. Please try again.',
+        isNetworkError: true,
+      );
+    } on FirebaseException catch (e) {
+      throw _mapWriteError(e);
+    }
+  }
+
+  /// Executes an automation rule against a padlock and persists trigger telemetry.
+  /// For lock/unlock actions, uses a single atomic batched write.
+  Future<({bool executed, String summary})> executeAutomationRule({
+    required SmartLock lock,
+    required LockAutomationRule rule,
+    required String userId,
+  }) async {
+    final nowIso = DateTime.now().toIso8601String();
+    final updatedRules = lock.automations
+        .map(
+          (r) => r.id == rule.id
+              ? r.copyWith(
+                  lastTriggeredAt: nowIso,
+                  triggerCount: r.triggerCount + 1,
+                )
+              : r,
+        )
+        .toList();
+    final lockRef = _locksRef.doc(lock.id);
+    final description = describeAutomationRule(rule);
+
+    try {
+      if (rule.action == AutomationAction.lock ||
+          rule.action == AutomationAction.unlock) {
+        if (lock.isOffline) {
+          return (
+            executed: false,
+            summary: 'Skipped "${rule.name}" — ${lock.name} is offline.',
+          );
+        }
+        final target = rule.action == AutomationAction.lock
+            ? LockStatus.locked
+            : LockStatus.unlocked;
+        final actRef = lockRef.collection('activities').doc();
+        final batch = _firestore.batch();
+        batch.update(lockRef, {
+          'status': target.value,
+          'automations': updatedRules.map((r) => r.toMap()).toList(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+        batch.set(actRef, {
+          'action': target.value,
+          'by': userId,
+          'createdAt': FieldValue.serverTimestamp(),
+          'method': rule.kind == AutomationKind.schedule
+              ? ActivityMethod.schedule.value
+              : ActivityMethod.automation.value,
+          'source': ActivitySource.automation.value,
+          'actorName': rule.name,
+          'ruleName': rule.name,
+          'note': description,
+          'batteryAtTime': lock.battery,
+          'signalAtTime': lock.signalStrength,
+        });
+        await batch.commit().timeout(_writeTimeout);
+        return (
+          executed: true,
+          summary: '"${rule.name}" ${target.value} ${lock.name}.',
+        );
+      }
+
+      if (rule.action == AutomationAction.armTamper) {
+        await lockRef.update({
+          'features': lock.features
+              .copyWith(
+                tamperAlarmEnabled: true,
+                autoLockEnabled: true,
+                autoLockSeconds: 15,
+              )
+              .toMap(),
+          'automations': updatedRules.map((r) => r.toMap()).toList(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        }).timeout(_writeTimeout);
+        return (
+          executed: true,
+          summary:
+              '"${rule.name}" armed tamper siren & 15s auto-relock on ${lock.name}.',
+        );
+      }
+
+      if (rule.action == AutomationAction.rotatePin) {
+        final pin = generateGuestOtpPin();
+        await lockRef.update({
+          'guestPin': pin,
+          'automations': updatedRules.map((r) => r.toMap()).toList(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        }).timeout(_writeTimeout);
+        return (
+          executed: true,
+          summary: '"${rule.name}" rotated temporary OTP PIN to $pin.',
+        );
+      }
+
+      await lockRef.update({
+        'automations': updatedRules.map((r) => r.toMap()).toList(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }).timeout(_writeTimeout);
+      return (
+        executed: true,
+        summary: 'High-priority alert dispatched for "${lock.name}" (${rule.name}).',
+      );
+    } on TimeoutException {
+      throw const LockServiceException(
+        'No internet connection or Firebase Emulator did not respond.',
         isNetworkError: true,
       );
     } on FirebaseException catch (e) {
@@ -113,6 +241,12 @@ class LockService {
         'action': LockStatus.locked.value,
         'by': userId,
         'createdAt': FieldValue.serverTimestamp(),
+        'method': ActivityMethod.automation.value,
+        'source': ActivitySource.automation.value,
+        'actorName': 'Site Lockdown Scene',
+        'note': 'Locked via one-tap Site Lockdown across fleet',
+        'batteryAtTime': lock.battery,
+        'signalAtTime': lock.signalStrength,
       });
     }
 
@@ -151,6 +285,7 @@ class LockService {
       'failedAttempts': 0,
       'tamperAlert': false,
       'sharedUsers': const <Map<String, dynamic>>[],
+      'automations': const <Map<String, dynamic>>[],
       'features': model.defaultFeatures.toMap(),
       'updatedAt': FieldValue.serverTimestamp(),
     };
@@ -208,6 +343,7 @@ class LockService {
     bool? tamperAlert,
     String? tamperReason,
     List<SharedAccessEntry>? sharedUsers,
+    List<LockAutomationRule>? automations,
   }) async {
     final payload = <String, dynamic>{
       'updatedAt': FieldValue.serverTimestamp(),
@@ -246,6 +382,9 @@ class LockService {
     }
     if (sharedUsers != null) {
       payload['sharedUsers'] = sharedUsers.map((u) => u.toMap()).toList();
+    }
+    if (automations != null) {
+      payload['automations'] = automations.map((r) => r.toMap()).toList();
     }
 
     try {
