@@ -8,6 +8,61 @@ A full-stack **Lock Manager** application for smart padlocks built with **Fireba
 - **Demo Credentials**: `test@example.com` / `password`
 - **Firebase Project**: `smart-padlock-e4b34` (Spark plan — Authentication + Cloud Firestore + Hosting)
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/web-dashboard-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/web-dashboard-light.png" />
+    <img src="docs/screenshots/web-dashboard-light.png" alt="Lock Manager — Smart Padlock Web Console" width="100%" />
+  </picture>
+</p>
+
+---
+
+## App Screenshots
+
+> All images below use responsive inline wrapping so they adapt cleanly across wide desktop monitors, tablets, and mobile screens on GitHub (click any screenshot to view full resolution).
+
+### Web Console — React + Vite + Park UI + Lucide
+
+<p align="center">
+  <img src="docs/screenshots/web-dashboard-light.png" alt="Web Dashboard — Light Mode" title="Web Dashboard — Light Mode" width="410" />
+  <img src="docs/screenshots/web-dashboard-dark.png" alt="Web Dashboard — Dark Mode" title="Web Dashboard — Dark Mode" width="410" />
+</p>
+<p align="center">
+  <sub><strong>1. Padlocks Dashboard (Light &amp; Dark Mode)</strong> — Real-time fleet overview, low-battery &amp; OTA banners, search/filter bar, varied signal strengths, and double-click-protected toggle buttons.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/web-detail-health-share.png" alt="Padlock Detail — Hardware Component Health & Shared Access" title="Hardware Component Health & Shared Access" width="410" />
+  <img src="docs/screenshots/web-activity-calendar.png" alt="Recent Activity & Audit Log with Park UI DatePicker Calendar" title="Recent Activity & Park UI Calendar" width="410" />
+</p>
+<p align="center">
+  <sub><strong>2. Hardware Health, Shared Access &amp; Sortable Activity Calendar</strong> — Model-specific subsystem diagnostics, multi-user access sharing, and comprehensive audit log with Park UI <code>DatePicker</code> activity dots, 6 sort modes, and CSV export.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/web-automations.png" alt="Automations & Schedules Hub (IF X WHEN Y THEN Z)" title="Automations & Schedules Hub" width="410" />
+  <img src="docs/screenshots/web-notifications.png" alt="Notifications Center with Mark as Read & Live Simulators" title="Notifications Center" width="410" />
+</p>
+<p align="center">
+  <sub><strong>3. Automations Hub &amp; Notifications Center</strong> — Recurring Auto-Lock/Auto-Unlock schedules, conditional <code>IF X WHEN Y THEN Z</code> rules with Live Runner, and unread-tracked security/offline/battery alerts.</sub>
+</p>
+
+### Mobile App — Flutter + Material 3 + Poppins + Material Symbols
+
+<p align="center">
+  <img src="docs/screenshots/mobile-padlocks.png" alt="Mobile — Padlocks Grid" title="Padlocks Grid" width="255" />
+  <img src="docs/screenshots/mobile-detail.png" alt="Mobile — Padlock Detail & Controls" title="Padlock Detail & Controls" width="255" />
+  <img src="docs/screenshots/mobile-activity.png" alt="Mobile — Recent Activity, Calendar & Sort" title="Recent Activity, Calendar & Sort" width="255" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/mobile-automations.png" alt="Mobile — Schedules & IF-THEN Automations" title="Schedules & IF-THEN Automations" width="255" />
+  <img src="docs/screenshots/mobile-notifications-dark.png" alt="Mobile — Notifications Center (Dark Mode)" title="Notifications Center (Dark Mode)" width="255" />
+</p>
+<p align="center">
+  <sub><strong>Mobile Views (left to right):</strong> Padlocks Grid &amp; Fleet Summary · Radial Lock Control &amp; Model Features · Sortable Recent Activity + Material 3 Calendar · Schedules &amp; <code>IF-WHEN-THEN</code> Automations · Notifications Center in Dark Mode.</sub>
+</p>
+
 ---
 
 ## Features Implemented
@@ -60,6 +115,7 @@ A full-stack **Lock Manager** application for smart padlocks built with **Fireba
 Smart-Lock/
 ├── .github/workflows/
 │   └── release-apk.yml          # Builds Android Release APK & publishes GitHub Release
+├── docs/screenshots/            # Responsive Web & Mobile screenshots embedded in README
 ├── firebase.json                # Firebase Emulator Suite + Hosting config
 ├── .firebaserc                  # Active Firebase project alias
 ├── firestore.rules              # Firestore security rules
