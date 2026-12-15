@@ -36,10 +36,10 @@ import {
   IconButton,
   Input,
   InputGroup,
-  Spinner,
   Text,
   toaster,
 } from '@/components/ui';
+import { ActivityListSkeleton } from '@/components/PageSkeletons';
 import { formatRelativeTime, formatTimestamp } from '@/lib/validation';
 import type { ActivityMethod, ActivitySource, LockActivity } from '@/types/lock';
 
@@ -1016,14 +1016,7 @@ export function RecentActivityCard({
 
         {/* Content */}
         {loading ? (
-          <Center py="10">
-            <HStack gap="2.5">
-              <Spinner size="sm" colorPalette="indigo" />
-              <Text fontSize="sm" color="fg.muted">
-                Loading activity log...
-              </Text>
-            </HStack>
-          </Center>
+          <ActivityListSkeleton />
         ) : error ? (
           <Alert.Root status="error" variant="surface">
             <Alert.Indicator>

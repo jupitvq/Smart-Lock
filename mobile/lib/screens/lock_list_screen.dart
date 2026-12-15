@@ -7,6 +7,7 @@ import '../models/lock_model.dart';
 import '../services/auth_service.dart';
 import '../services/lock_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/skeleton_views.dart';
 import '../widgets/state_views.dart';
 import 'lock_detail_screen.dart';
 
@@ -189,7 +190,7 @@ class _LockListScreenState extends State<LockListScreen> {
           onRetry: widget.onRetry,
         );
       }
-      return const LoadingStateView(message: 'Syncing smart padlocks...');
+      return const PadlockListSkeleton();
     }
 
     final data = snapshot.data!;

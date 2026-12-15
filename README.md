@@ -94,6 +94,7 @@ A full-stack **Lock Manager** application for smart padlocks built with **Fireba
   - **Comprehensive Recent Activity & Audit Log**: summary stats, search, action/trigger/time filters, **Park UI `DatePicker` Calendar** (single date or range + green activity dots on dates with events), 6 sort modes (Newest, Oldest, Locked first, Unlocked first, Method A–Z, Actor A–Z), and **Export CSV**.
 - **Automations & Schedules Hub (`/automations`)**: create recurring Auto-Lock/Auto-Unlock schedules or conditional **IF X WHEN Y THEN Z** rules (including overnight time windows like `22:00–06:00`), 1-click preset templates, Live Auto-Runner, Evaluate Matching, and Run Now.
 - **Notifications (`/alerts`) & Account Settings (`/account`)**: security/offline/battery/system alerts with **Unread** filter, **Mark as Read / Unread**, **Mark All Read**, unread-only tab badge, plus display name, password update, theme toggle, and alert category preferences.
+- **Performance & Loading UX**: **Park UI `Skeleton`** loading states across Padlocks, Detail, Activity, Automations, and Notifications; **Firestore IndexedDB persistent multi-tab cache** for near-instant refreshes; and **React `lazy` route code-splitting**.
 - **Dark Mode**: persisted light/dark mode switch across all pages.
 
 ### Mobile App (`mobile/`)
@@ -104,8 +105,8 @@ A full-stack **Lock Manager** application for smart padlocks built with **Fireba
   3. **Pair**: factory-new BLE/Matter/UWB padlock auto-pair radar + manual Add Lock by model.
   4. **Automations**: `Schedules & IF-THEN` rule hub (Material 3 bottom sheet rule builder with time pickers & live formula preview + Run Matching) and `Quick Scenes` (Site Lockdown, After-Hours Guard, Rotate Courier PINs, Fleet Telemetry).
 - **Lock Detail Screen**: inline `Wrong PIN` / `Tamper` / `Offline` clear banners, radial status & battery dial with single circular cooldown ring, model-adaptive controls, **Hardware Health & Shared Access**, **Per-Padlock Schedules & Automations**, **Device & OTA Firmware** (with smooth simulated charging), and **Comprehensive Recent Activity** with **Material 3 Calendar (`showDateRangePicker`)**, multi-chip filters, search, and 6 sort modes.
-- **Account Settings**: profile display name, password update, Dark Mode toggle, and alert preferences.
-- Dedicated **Loading**, **Empty**, and **Error** (offline / no internet + Retry) states throughout.
+- **Account Settings & In-App Update Checker**: profile display name, password update, Dark Mode toggle, alert preferences, and automatic **In-App Update Checker** against Firebase Hosting's `/app-version.json` manifest (with changelog modal & one-tap GitHub Release APK download).
+- Dedicated **Material 3 Shimmer Skeleton** loading states plus **Empty** and **Error** (offline / no internet + Retry) states throughout.
 
 ---
 

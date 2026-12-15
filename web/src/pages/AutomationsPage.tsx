@@ -21,11 +21,11 @@ import {
   Icon,
   IconButton,
   Link,
-  Spinner,
   Switch,
   Text,
   toaster,
 } from '@/components/ui';
+import { AutomationsSkeleton } from '@/components/PageSkeletons';
 import { AutomationRuleBuilderDialog } from '@/components/AutomationRuleBuilderDialog';
 import { useAuth } from '@/context/AuthContext';
 import {
@@ -595,14 +595,7 @@ export function AutomationsPage() {
 
       {/* Rules List */}
       {loading ? (
-        <Center py="16">
-          <Stack align="center" gap="3">
-            <Spinner size="lg" colorPalette="indigo" />
-            <Text fontSize="sm" color="fg.muted">
-              Loading padlock automations...
-            </Text>
-          </Stack>
-        </Center>
+        <AutomationsSkeleton />
       ) : error ? (
         <Alert.Root status="error" variant="surface">
           <Alert.Indicator>

@@ -32,11 +32,11 @@ import {
   Heading,
   Icon,
   Slider,
-  Spinner,
   Switch,
   Text,
   toaster,
 } from '@/components/ui';
+import { LockDetailSkeleton } from '@/components/PageSkeletons';
 import { useAuth } from '@/context/AuthContext';
 import { useCooldown } from '@/hooks/useCooldown';
 import {
@@ -272,18 +272,7 @@ export function LockDetailPage() {
       </Box>
 
       {lockLoading ? (
-        <Card.Root variant="outline">
-          <Card.Body py="16">
-            <Center>
-              <Stack align="center" gap="3">
-                <Spinner size="lg" colorPalette="indigo" />
-                <Text fontSize="sm" fontWeight="medium" color="fg.muted">
-                  Loading lock details...
-                </Text>
-              </Stack>
-            </Center>
-          </Card.Body>
-        </Card.Root>
+        <LockDetailSkeleton />
       ) : lockError ? (
         <Alert.Root status="error" variant="surface" size="lg">
           <Alert.Indicator>

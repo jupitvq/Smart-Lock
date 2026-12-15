@@ -1,0 +1,15 @@
+{
+  "latestVersion": "1.1.0",
+  "buildNumber": 2,
+  "minSupportedVersion": "1.0.0",
+  "forceUpdate": false,
+  "releaseDate": "2026-12-15",
+  "downloadUrl": "https://github.com/jupitvq/Smart-Lock/releases/latest",
+  "apkAssetName": "smart-lock-manager.apk",
+  "changelog": [
+    "Material 3 shimmer skeleton loading across Padlocks, Detail, Activity, Automations & Notifications",
+    "In-App Update Checker with live changelog & one-tap APK download",
+    "Park UI DatePicker & Material 3 Calendar filtering in Recent Activity",
+    "Scheduled Auto-Lock/Unlock & IF X WHEN Y THEN Z automations"
+  ]
+}

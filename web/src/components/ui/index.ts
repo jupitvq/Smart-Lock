@@ -19,6 +19,7 @@ export { Loader, type LoaderProps } from "./loader";
 export * as Progress from "./progress";
 export * as RadioCardGroup from "./radio-card-group";
 export * as SegmentGroup from "./segment-group";
+export { Skeleton, SkeletonCircle, SkeletonText, type SkeletonCircleProps, type SkeletonProps, type SkeletonTextProps } from "./skeleton";
 export * as Slider from "./slider";
 export { Span, type SpanProps } from "./span";
 export { Spinner, type SpinnerProps } from "./spinner";

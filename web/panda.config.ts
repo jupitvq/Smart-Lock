@@ -29,6 +29,7 @@ export default defineConfig({
     recipes: {
       toast: ['*'],
       datePicker: ['*'],
+      skeleton: ['*'],
     },
   },
 

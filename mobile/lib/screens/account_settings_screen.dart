@@ -3,8 +3,10 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/alert_model.dart';
+import '../services/app_update_service.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_update_dialog.dart';
 
 class AccountSettingsScreen extends StatefulWidget {
   const AccountSettingsScreen({
@@ -13,12 +15,16 @@ class AccountSettingsScreen extends StatefulWidget {
     required this.themeController,
     required this.alertPrefs,
     required this.useEmulator,
+    this.appUpdateService,
+    this.updateStatus,
   });
 
   final AuthService authService;
   final ThemeController themeController;
   final AlertPreferencesController alertPrefs;
   final bool useEmulator;
+  final AppUpdateService? appUpdateService;
+  final ValueNotifier<AppUpdateCheckResult>? updateStatus;
 
   @override
   State<AccountSettingsScreen> createState() => _AccountSettingsScreenState();
@@ -33,6 +39,9 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
   bool _savingName = false;
   bool _savingPwd = false;
   String? _pwdError;
+  late final AppUpdateService _updateService;
+  late final ValueNotifier<AppUpdateCheckResult> _updateNotifier;
+  bool _ownsUpdateNotifier = false;
 
   @override
   void initState() {
@@ -40,6 +49,15 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     _nameController = TextEditingController(
       text: widget.authService.currentUser?.displayName ?? '',
     );
+    _updateService = widget.appUpdateService ?? AppUpdateService();
+    if (widget.updateStatus != null) {
+      _updateNotifier = widget.updateStatus!;
+    } else {
+      _ownsUpdateNotifier = true;
+      _updateNotifier = ValueNotifier<AppUpdateCheckResult>(
+        const AppUpdateCheckResult(status: AppUpdateStatus.idle),
+      );
+    }
   }
 
   @override
@@ -48,7 +66,28 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     _currentPwdController.dispose();
     _newPwdController.dispose();
     _confirmPwdController.dispose();
+    if (_ownsUpdateNotifier) _updateNotifier.dispose();
     super.dispose();
+  }
+
+  Future<void> _handleCheckUpdate() async {
+    _updateNotifier.value = const AppUpdateCheckResult(
+      status: AppUpdateStatus.checking,
+    );
+    final res = await _updateService.checkForUpdate();
+    if (!mounted) return;
+    _updateNotifier.value = res;
+    if (res.hasUpdate && res.manifest != null) {
+      await showAppUpdateDialog(
+        context: context,
+        manifest: res.manifest!,
+        updateService: _updateService,
+      );
+    } else if (res.status == AppUpdateStatus.upToDate) {
+      _toast('You are on the latest version (v${res.currentVersion})');
+    } else if (res.errorMessage != null) {
+      _toast(res.errorMessage!);
+    }
   }
 
   void _toast(String msg) {
@@ -445,9 +484,158 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
               },
             ),
           ),
+          const SizedBox(height: 14),
+
+          // 5. App Version & Auto-Update Checker
+          ValueListenableBuilder<AppUpdateCheckResult>(
+            valueListenable: _updateNotifier,
+            builder: (context, updateRes, _) {
+              final isChecking = updateRes.status == AppUpdateStatus.checking;
+              final hasUpdate = updateRes.hasUpdate;
+              final statusLabel = switch (updateRes.status) {
+                AppUpdateStatus.checking => 'Checking...',
+                AppUpdateStatus.updateAvailable =>
+                  'v${updateRes.manifest?.latestVersion} available',
+                AppUpdateStatus.upToDate => 'Up to date',
+                AppUpdateStatus.error => 'Check failed',
+                AppUpdateStatus.idle => 'Auto-check on',
+              };
+              final statusBg = hasUpdate
+                  ? (isDark
+                      ? SmartHomeColors.unlockedDarkBg
+                      : SmartHomeColors.unlockedLightBg)
+                  : (isDark
+                      ? SmartHomeColors.lockedDarkBg
+                      : SmartHomeColors.lockedLightBg);
+              final statusFg = hasUpdate
+                  ? (isDark
+                      ? SmartHomeColors.unlockedDarkFg
+                      : SmartHomeColors.unlockedLightFg)
+                  : (isDark
+                      ? SmartHomeColors.lockedDarkFg
+                      : SmartHomeColors.lockedLightFg);
+
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Symbols.system_update_rounded,
+                            size: 20,
+                            color: accent,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'App Updates',
+                                  style: textTheme.titleSmall,
+                                ),
+                                Text(
+                                  'Installed v${_updateService.currentVersion} (Build ${_updateService.currentBuildNumber})',
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: statusBg,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              statusLabel,
+                              style: textTheme.labelSmall?.copyWith(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: statusFg,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        hasUpdate
+                            ? 'A new Android release is available with the latest features and fixes.'
+                            : 'Checks Firebase Hosting manifest automatically at launch for new GitHub Release APKs.',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          FilledButton.tonalIcon(
+                            onPressed: isChecking ? null : _handleCheckUpdate,
+                            icon: isChecking
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Symbols.refresh_rounded, size: 17),
+                            label: Text(
+                              isChecking ? 'Checking...' : 'Check for Updates',
+                            ),
+                          ),
+                          if (hasUpdate && updateRes.manifest != null)
+                            FilledButton.icon(
+                              onPressed: () => showAppUpdateDialog(
+                                context: context,
+                                manifest: updateRes.manifest!,
+                                updateService: _updateService,
+                              ),
+                              icon: const Icon(
+                                Symbols.download_rounded,
+                                size: 17,
+                              ),
+                              label: const Text('Install Update'),
+                            )
+                          else
+                            OutlinedButton.icon(
+                              onPressed: () => showAppUpdateDialog(
+                                context: context,
+                                manifest:
+                                    AppUpdateService.samplePreviewManifest(),
+                                updateService: _updateService,
+                                isPreview: true,
+                              ),
+                              icon: const Icon(
+                                Symbols.visibility_rounded,
+                                size: 16,
+                              ),
+                              label: const Text('Preview Prompt'),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
           const SizedBox(height: 18),
 
-          // 5. Sign Out
+          // 6. Sign Out
           SizedBox(
             height: 46,
             child: OutlinedButton.icon(

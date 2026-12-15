@@ -1,3 +1,4 @@
+import { skeleton } from "./skeleton";
 import { datePicker } from "./date-picker";
 import { toast } from "./toast";
 import { segmentGroup } from "./segment-group";
@@ -35,6 +36,7 @@ export const recipes = {
   link,
   spinner,
   text,
+  skeleton
 };
 
 export const slotRecipes = {

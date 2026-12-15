@@ -14,6 +14,7 @@ import '../widgets/automations_section.dart';
 import '../widgets/device_config_section.dart';
 import '../widgets/hardware_and_share_section.dart';
 import '../widgets/recent_activity_section.dart';
+import '../widgets/skeleton_views.dart';
 import '../widgets/state_views.dart';
 
 class LockDetailScreen extends StatefulWidget {
@@ -518,9 +519,7 @@ class _LockDetailScreenState extends State<LockDetailScreen> {
 
               if (lockSnapshot.connectionState == ConnectionState.waiting &&
                   !lockSnapshot.hasData) {
-                return const LoadingStateView(
-                  message: 'Syncing smart padlock...',
-                );
+                return const PadlockDetailSkeleton();
               }
 
               final lock = lockSnapshot.data;

@@ -4,9 +4,11 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/alert_model.dart';
+import '../services/app_update_service.dart';
 import '../services/auth_service.dart';
 import '../services/lock_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_update_dialog.dart';
 import 'account_settings_screen.dart';
 import 'alerts_screen.dart';
 import 'auto_pair_screen.dart';
@@ -40,13 +42,41 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   final AlertPreferencesController _alertPrefs = AlertPreferencesController();
   final ReadNotificationsController _readNotifications =
       ReadNotificationsController();
+  final AppUpdateService _appUpdateService = AppUpdateService();
+  final ValueNotifier<AppUpdateCheckResult> _updateStatus =
+      ValueNotifier<AppUpdateCheckResult>(
+    const AppUpdateCheckResult(status: AppUpdateStatus.idle),
+  );
   Timer? _initialOfflineTimer;
   bool _initialTimedOut = false;
+  bool _promptedUpdate = false;
 
   @override
   void initState() {
     super.initState();
     _initLocksStream();
+    _checkAppUpdateSilently();
+  }
+
+  Future<void> _checkAppUpdateSilently() async {
+    _updateStatus.value = const AppUpdateCheckResult(
+      status: AppUpdateStatus.checking,
+    );
+    final result = await _appUpdateService.checkForUpdate();
+    if (!mounted) return;
+    _updateStatus.value = result;
+
+    if (result.hasUpdate && !_promptedUpdate && result.manifest != null) {
+      _promptedUpdate = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        showAppUpdateDialog(
+          context: context,
+          manifest: result.manifest!,
+          updateService: _appUpdateService,
+        );
+      });
+    }
   }
 
   void _initLocksStream() {
@@ -73,6 +103,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     _initialOfflineTimer?.cancel();
     _alertPrefs.dispose();
     _readNotifications.dispose();
+    _updateStatus.dispose();
     super.dispose();
   }
 
@@ -185,22 +216,37 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                           size: 20,
                         ),
                       ),
-                      IconButton(
-                        tooltip: 'Account settings',
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => AccountSettingsScreen(
-                                authService: widget.authService,
-                                themeController: widget.themeController,
-                                alertPrefs: _alertPrefs,
-                                useEmulator: widget.useEmulator,
+                      ValueListenableBuilder<AppUpdateCheckResult>(
+                        valueListenable: _updateStatus,
+                        builder: (context, updateResult, _) {
+                          return IconButton(
+                            tooltip: updateResult.hasUpdate
+                                ? 'Account & App Update available'
+                                : 'Account settings',
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => AccountSettingsScreen(
+                                    authService: widget.authService,
+                                    themeController: widget.themeController,
+                                    alertPrefs: _alertPrefs,
+                                    useEmulator: widget.useEmulator,
+                                    appUpdateService: _appUpdateService,
+                                    updateStatus: _updateStatus,
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: Badge(
+                              isLabelVisible: updateResult.hasUpdate,
+                              smallSize: 8,
+                              child: const Icon(
+                                Symbols.account_circle_rounded,
+                                size: 22,
                               ),
                             ),
                           );
                         },
-                        icon:
-                            const Icon(Symbols.account_circle_rounded, size: 22),
                       ),
                       const SizedBox(width: 6),
                     ],

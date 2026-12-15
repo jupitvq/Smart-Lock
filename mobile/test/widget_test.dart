@@ -6,7 +6,9 @@ import 'package:smart_lock_mobile/models/activity_model.dart';
 import 'package:smart_lock_mobile/models/alert_model.dart';
 import 'package:smart_lock_mobile/models/automation_model.dart';
 import 'package:smart_lock_mobile/models/lock_model.dart';
+import 'package:smart_lock_mobile/services/app_update_service.dart';
 import 'package:smart_lock_mobile/widgets/battery_indicator.dart';
+import 'package:smart_lock_mobile/widgets/skeleton_views.dart';
 import 'package:smart_lock_mobile/widgets/state_views.dart';
 import 'package:smart_lock_mobile/widgets/status_badge.dart';
 
@@ -399,6 +401,46 @@ void main() {
         isFalse,
       );
     });
+
+    test('parses AppUpdateManifest and detects newer versions & builds', () {
+      final manifest = AppUpdateManifest.fromJson(const {
+        'latestVersion': '1.2.0',
+        'buildNumber': 3,
+        'minSupportedVersion': '1.0.0',
+        'forceUpdate': false,
+        'releaseDate': '2026-12-20',
+        'downloadUrl': 'https://github.com/jupitvq/Smart-Lock/releases/latest',
+        'apkAssetName': 'smart-lock-manager.apk',
+        'changelog': ['Shimmer skeletons', 'Auto update checker'],
+      });
+
+      expect(manifest.latestVersion, '1.2.0');
+      expect(manifest.changelog.length, 2);
+      expect(
+        isAppUpdateAvailable(
+          currentVersion: '1.1.0',
+          currentBuildNumber: 2,
+          manifest: manifest,
+        ),
+        isTrue,
+      );
+      expect(
+        isAppUpdateAvailable(
+          currentVersion: '1.2.0',
+          currentBuildNumber: 2,
+          manifest: manifest,
+        ),
+        isTrue,
+      );
+      expect(
+        isAppUpdateAvailable(
+          currentVersion: '1.2.0',
+          currentBuildNumber: 3,
+          manifest: manifest,
+        ),
+        isFalse,
+      );
+    });
   });
 
   group('UI widgets', () {
@@ -459,6 +501,17 @@ void main() {
       expect(find.byIcon(Symbols.wifi_off_rounded), findsOneWidget);
       await tester.tap(find.text('Try Again'));
       expect(retried, isTrue);
+    });
+
+    testWidgets('PadlockListSkeleton renders animated shimmer placeholders',
+        (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: PadlockListSkeleton()),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(SkeletonBox), findsWidgets);
     });
   });
 }

@@ -7,6 +7,7 @@ import '../models/lock_model.dart';
 import '../services/auth_service.dart';
 import '../services/lock_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/skeleton_views.dart';
 import '../widgets/state_views.dart';
 import 'lock_detail_screen.dart';
 
@@ -171,7 +172,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
       );
     }
     if (!snapshot.hasData) {
-      return const LoadingStateView(message: 'Loading notifications...');
+      return const NotificationsSkeleton();
     }
 
     final locks = snapshot.data!.locks;

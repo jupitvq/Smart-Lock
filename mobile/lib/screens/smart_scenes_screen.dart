@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../services/lock_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/automations_section.dart';
+import '../widgets/skeleton_views.dart';
 import '../widgets/state_views.dart';
 
 enum _AutoTabView { rules, scenes }
@@ -231,7 +232,7 @@ class _SmartScenesScreenState extends State<SmartScenesScreen> {
       );
     }
     if (!snapshot.hasData) {
-      return const LoadingStateView(message: 'Loading padlock automations...');
+      return const AutomationsSkeleton();
     }
 
     final locks = snapshot.data!.locks;

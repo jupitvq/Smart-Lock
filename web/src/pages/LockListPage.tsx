@@ -31,10 +31,10 @@ import {
   InputGroup,
   Link,
   SegmentGroup,
-  Spinner,
   Text,
   toaster,
 } from '@/components/ui';
+import { LockListSkeleton } from '@/components/PageSkeletons';
 import { useAuth } from '@/context/AuthContext';
 import { useCooldown } from '@/hooks/useCooldown';
 import {
@@ -355,11 +355,12 @@ export function LockListPage() {
       )}
 
       {/* Search + SegmentGroup Filter bar */}
-      <Flex
-        direction={{ base: 'column', md: 'row' }}
-        gap="3"
-        align={{ base: 'stretch', md: 'center' }}
-      >
+      {!loading && (
+        <Flex
+          direction={{ base: 'column', md: 'row' }}
+          gap="3"
+          align={{ base: 'stretch', md: 'center' }}
+        >
         <Box flex="1">
           <InputGroup
             w="full"
@@ -424,21 +425,11 @@ export function LockListPage() {
           />
         </SegmentGroup.Root>
       </Flex>
+      )}
 
       {/* Content states */}
       {loading ? (
-        <Card.Root variant="outline">
-          <Card.Body py="16">
-            <Center>
-              <Stack align="center" gap="3">
-                <Spinner size="lg" colorPalette="indigo" />
-                <Text fontSize="sm" fontWeight="medium" color="fg.muted">
-                  Loading smart locks...
-                </Text>
-              </Stack>
-            </Center>
-          </Card.Body>
-        </Card.Root>
+        <LockListSkeleton />
       ) : error ? (
         <Alert.Root status="error" variant="surface" size="lg">
           <Alert.Indicator>

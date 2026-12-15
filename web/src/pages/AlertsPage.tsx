@@ -27,10 +27,10 @@ import {
   Heading,
   Icon,
   SegmentGroup,
-  Spinner,
   Text,
   toaster,
 } from '@/components/ui';
+import { AlertsSkeleton } from '@/components/PageSkeletons';
 import {
   buildPadlockAlerts,
   loadAlertPreferences,
@@ -442,18 +442,7 @@ export function AlertsPage() {
       </Flex>
 
       {loading ? (
-        <Card.Root variant="outline">
-          <Card.Body py="16">
-            <Center>
-              <Stack align="center" gap="3">
-                <Spinner size="lg" colorPalette="indigo" />
-                <Text fontSize="sm" color="fg.muted">
-                  Checking fleet alerts...
-                </Text>
-              </Stack>
-            </Center>
-          </Card.Body>
-        </Card.Root>
+        <AlertsSkeleton />
       ) : error ? (
         <Alert.Root status="error" variant="surface" size="lg">
           <Alert.Indicator>

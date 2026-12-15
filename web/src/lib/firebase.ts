@@ -4,6 +4,9 @@ import {
   connectFirestoreEmulator,
   getFirestore,
   initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  type Firestore,
 } from 'firebase/firestore';
 
 const firebaseConfig = {
@@ -25,11 +28,27 @@ export const useEmulator = import.meta.env.VITE_USE_EMULATOR !== 'false';
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 
-// Force long-polling against local HTTP/1.1 Firestore Emulator so concurrent
-// Web + Flutter Web tabs never stall Chrome's 6-connection WebChannel limit.
-export const db = useEmulator
-  ? initializeFirestore(app, { experimentalForceLongPolling: true })
-  : getFirestore(app);
+function createFirestore(): Firestore {
+  // Force long-polling against local HTTP/1.1 Firestore Emulator so concurrent
+  // Web + Flutter Web tabs never stall Chrome's 6-connection WebChannel limit.
+  if (useEmulator) {
+    return initializeFirestore(app, { experimentalForceLongPolling: true });
+  }
+
+  // On live Firebase, enable IndexedDB persistent cache with multi-tab sync
+  // for near-instant cold starts while live snapshots sync in the background.
+  try {
+    return initializeFirestore(app, {
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager(),
+      }),
+    });
+  } catch {
+    return getFirestore(app);
+  }
+}
+
+export const db = createFirestore();
 
 const globalForFirebase = globalThis as typeof globalThis & {
   __smartLockEmulatorsConnected?: boolean;

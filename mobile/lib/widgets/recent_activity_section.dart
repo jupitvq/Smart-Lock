@@ -6,6 +6,7 @@ import '../models/activity_model.dart';
 import '../models/lock_model.dart';
 import '../services/lock_service.dart';
 import '../theme/app_theme.dart';
+import 'skeleton_views.dart';
 import 'state_views.dart';
 
 enum _ActionFilter { all, locked, unlocked }
@@ -341,14 +342,7 @@ class _RecentActivitySectionState extends State<RecentActivitySection> {
               )
             else if (snapshot.connectionState == ConnectionState.waiting &&
                 !snapshot.hasData)
-              const Card(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 28),
-                  child: LoadingStateView(
-                    message: 'Loading recent activity...',
-                  ),
-                ),
-              )
+              const ActivityListSkeleton()
             else if (rawItems.isEmpty)
               const Card(
                 child: EmptyStateView(
